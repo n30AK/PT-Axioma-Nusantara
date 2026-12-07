@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase/client";
+import { asset } from "@/lib/asset";
 
 const FEATURED = [
   {
@@ -78,7 +79,9 @@ export default function Home() {
     <>
       {/* ============ HERO (template: dark city + portrait + stat card) ============ */}
       <section className="t-hero">
-        <div className="t-hero-overlay" />
+        <div className="t-hero-overlay">
+          <img src={asset("/images/hero-city.jpg")} alt="" className="t-hero-bgimg" />
+        </div>
         <div className="container t-hero-inner">
           <p className="t-eyebrow t-eyebrow-light">PT Axioma Konsultan Proyek Nusantara</p>
           <h1 className="t-hero-title">
@@ -87,7 +90,7 @@ export default function Home() {
           <div className="t-hero-grid">
             <div className="t-hero-portrait-wrap">
               <img
-                src="/images/hero-portrait.jpg"
+                src={asset("/images/hero-portrait.jpg")}
                 alt="Konsultan senior AXIOMA"
                 className="t-hero-portrait"
               />
@@ -122,7 +125,7 @@ export default function Home() {
           <div className="t-svc-grid">
             {FEATURED.map((s) => (
               <article className="t-svc-card" key={s.code}>
-                <img src={s.img} alt={s.title} className="t-svc-img" />
+                <img src={asset(s.img)} alt={s.title} className="t-svc-img" />
                 <span className="code-pill">{s.code}</span>
                 <h3>{s.title}</h3>
                 <p>{s.desc}</p>
@@ -242,7 +245,7 @@ export default function Home() {
 
       {/* ============ CTA BAND ============ */}
       <section className="t-cta">
-        <img src="/images/cta-meeting.jpg" alt="" className="t-cta-bg" />
+        <img src={asset("/images/cta-meeting.jpg")} alt="" className="t-cta-bg" />
         <div className="t-cta-overlay" />
         <div className="container t-cta-inner">
           <p className="t-eyebrow t-eyebrow-light">Mulai Sekarang</p>

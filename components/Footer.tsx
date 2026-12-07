@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Footer() {
   return (
     <footer className="footer">
@@ -14,9 +16,9 @@ export default function Footer() {
         </div>
         <div>
           <strong>Layanan</strong>
-          <p><a href="/layanan">Semua Layanan S1–S16</a></p>
-          <p><a href="/#paket">Paket Enterprise</a></p>
-          <p><a href="/konsultasi">Ajukan Konsultasi</a></p>
+          <p><Link href="/layanan">Semua Layanan S1–S16</Link></p>
+          <p><Link href="/#paket">Paket Enterprise</Link></p>
+          <p><Link href="/konsultasi">Ajukan Konsultasi</Link></p>
         </div>
         <div>
           <strong>Kontak</strong>

@@ -230,10 +230,15 @@ tr:last-child td { border-bottom: none; }
   padding: 72px 0 96px; overflow: hidden;
 }
 .t-hero-overlay {
-  position: absolute; inset: 0;
-  background:
-    linear-gradient(180deg, rgba(11,31,58,.92) 0%, rgba(11,31,58,.78) 55%, rgba(11,31,58,.95) 100%),
-    url("/images/hero-city.jpg") center/cover no-repeat;
+  position: absolute; inset: 0; overflow: hidden;
+}
+.t-hero-bgimg {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: center;
+}
+.t-hero-overlay::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(11,31,58,.92) 0%, rgba(11,31,58,.78) 55%, rgba(11,31,58,.95) 100%);
 }
 .t-hero-inner { position: relative; z-index: 1; }
 .t-hero-title {
