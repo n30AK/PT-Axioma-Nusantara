@@ -355,6 +355,17 @@ tr:last-child td { border-bottom: none; }
 }
 .t-standards-row span:hover { color: var(--navy); }
 
+/* ---- Task tracker ---- */
+.task-list { list-style: none; display: grid; gap: 8px; }
+.task-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
+}
+.task-check { background: none; border: none; font-size: 16px; cursor: pointer; padding: 0; }
+.task-title { flex: 1; font-size: 14.5px; }
+.task-done { text-decoration: line-through; color: var(--muted); }
+.task-in_progress .task-title { font-weight: 600; color: var(--navy); }
+
 /* ---- CTA band ---- */
 .t-cta { position: relative; padding: 110px 0; overflow: hidden; color: #fff; text-align: center; }
 .t-cta-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
