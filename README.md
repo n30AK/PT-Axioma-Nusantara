@@ -34,7 +34,12 @@ operasional (SIGAP) untuk **AXIOMA**, perusahaan konsultan proyek independen
 - `invoices` — penagihan
 - `contact_messages` — pesan formulir kontak
 
-Migrasi: `init_axioma_schema`, `rework_consultancy_axioma` (Dashboard → Database → Migrations).
+Migrasi (tercatat di Supabase **dan** tersimpan di repo):
+
+- `supabase/migrations/20261207060100_init_axioma_schema.sql`
+- `supabase/migrations/20261207081625_rework_consultancy_axioma.sql`
+
+Riwayat migrasi juga terlihat di Supabase Dashboard → Database → Migrations.
 
 ## Menjalankan
 
