@@ -13,6 +13,8 @@ const MENU = [
   { href: "/dashboard/projects", label: "🏗️ Proyek & Tugas" },
   { href: "/dashboard/insurance", label: "🛡️ Insurance & Bond" },
   { href: "/dashboard/claims", label: "⚖️ Claims & Delay" },
+  { href: "/dashboard/legal", label: "⚖️ Legal Registry" },
+  { href: "/dashboard/tender", label: "🗳️ Tender Evaluation" },
   { href: "/dashboard/invoices", label: "💰 Invoice" },
   { href: "/dashboard/employees", label: "👥 Tim" },
   { href: "/dashboard/messages", label: "✉️ Pesan Masuk" },
