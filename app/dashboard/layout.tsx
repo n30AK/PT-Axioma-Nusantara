@@ -10,9 +10,11 @@ const MENU = [
   { href: "/dashboard/layanan", label: "🧭 Layanan S1–S16" },
   { href: "/dashboard/konsultasi", label: "🤝 Permintaan Konsultasi" },
   { href: "/dashboard/engagements", label: "📋 Engagement Klien" },
-  { href: "/dashboard/employees", label: "👥 Tim" },
-  { href: "/dashboard/projects", label: "🏗️ Proyek" },
+  { href: "/dashboard/projects", label: "🏗️ Proyek & Tugas" },
+  { href: "/dashboard/insurance", label: "🛡️ Insurance & Bond" },
+  { href: "/dashboard/claims", label: "⚖️ Claims & Delay" },
   { href: "/dashboard/invoices", label: "💰 Invoice" },
+  { href: "/dashboard/employees", label: "👥 Tim" },
   { href: "/dashboard/messages", label: "✉️ Pesan Masuk" },
 ];
 
