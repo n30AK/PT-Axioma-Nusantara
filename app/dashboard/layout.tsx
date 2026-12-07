@@ -27,13 +27,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const router = useRouter();
   const [checked, setChecked] = useState(false);
+  const [email, setEmail] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       if (!data.user) router.push("/login");
-      else setChecked(true);
+      else {
+        setEmail(data.user.email ?? null);
+        setChecked(true);
+      }
     });
   }, [router]);
+
+  const logout = async () => {
+    await supabase.auth.signOut();
+    router.push("/login");
+  };
 
   if (!checked) return <p className="loading">Memeriksa sesi...</p>;
 
@@ -46,6 +55,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {m.label}
           </Link>
         ))}
+        <div className="sidebar-footer">
+          {email && <small className="sidebar-user">{email}</small>}
+          <button className="btn btn-ghost btn-sm" onClick={logout} style={{ width: "100%" }}>
+            🚪 Keluar
+          </button>
+        </div>
       </aside>
       <div className="dash-main">{children}</div>
     </div>
