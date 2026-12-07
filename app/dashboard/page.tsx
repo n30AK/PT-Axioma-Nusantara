@@ -9,13 +9,13 @@ export default function OverviewPage() {
   const [stats, setStats] = useState({
     services: 0, consultations: 0, newConsultations: 0, engagements: 0,
     activeEngagements: 0, contractValue: 0, employees: 0, projects: 0,
-    invoices: 0, unread: 0,
+    invoices: 0, unread: 0, openClaims: 0, claimValue: 0, expiringPolicies: 0,
   });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
-      const [svc, cons, eng, emp, proj, inv, msg] = await Promise.all([
+      const [svc, cons, eng, emp, proj, inv, msg, clm, ins] = await Promise.all([
         supabase.from("services").select("id", { count: "exact", head: true }).eq("is_active", true),
         supabase.from("consultation_requests").select("id,status", { count: "exact" }),
         supabase.from("engagements").select("id,status,contract_value", { count: "exact" }),
@@ -23,8 +23,11 @@ export default function OverviewPage() {
         supabase.from("projects").select("id", { count: "exact", head: true }),
         supabase.from("invoices").select("id", { count: "exact", head: true }),
         supabase.from("contact_messages").select("id", { count: "exact", head: true }).eq("is_read", false),
+        supabase.from("claims").select("id,status,claimed_amount"),
+        supabase.from("insurance_bonds").select("id,status"),
       ]);
       const engagements = eng.data ?? [];
+      const claims = clm.data ?? [];
       setStats({
         services: svc.count ?? 0,
         consultations: cons.count ?? 0,
@@ -36,6 +39,9 @@ export default function OverviewPage() {
         projects: proj.count ?? 0,
         invoices: inv.count ?? 0,
         unread: msg.count ?? 0,
+        openClaims: claims.filter((c) => !["settled", "rejected"].includes(c.status)).length,
+        claimValue: claims.reduce((s, c) => s + Number(c.claimed_amount ?? 0), 0),
+        expiringPolicies: (ins.data ?? []).filter((i) => i.status === "expiring" || i.status === "claimed").length,
       });
       setLoading(false);
     })();
@@ -46,8 +52,10 @@ export default function OverviewPage() {
     { label: "Permintaan Konsultasi", value: `${stats.consultations}${stats.newConsultations ? ` (${stats.newConsultations} baru)` : ""}`, href: "/dashboard/konsultasi", icon: "🤝" },
     { label: "Engagement Klien", value: stats.engagements, href: "/dashboard/engagements", icon: "📋" },
     { label: "Nilai Kontrak", value: formatIDR(stats.contractValue), href: "/dashboard/engagements", icon: "💵" },
-    { label: "Tim Ahli", value: stats.employees, href: "/dashboard/employees", icon: "👥" },
+    { label: "Klaim Berjalan", value: `${stats.openClaims} • ${formatIDR(stats.claimValue)}`, href: "/dashboard/claims", icon: "⚖️" },
+    { label: "Polis Perlu Atensi", value: stats.expiringPolicies, href: "/dashboard/insurance", icon: "🛡️" },
     { label: "Proyek Dipantau", value: stats.projects, href: "/dashboard/projects", icon: "🏗️" },
+    { label: "Tim Ahli", value: stats.employees, href: "/dashboard/employees", icon: "👥" },
     { label: "Invoice", value: stats.invoices, href: "/dashboard/invoices", icon: "💰" },
     { label: "Pesan Belum Dibaca", value: stats.unread, href: "/dashboard/messages", icon: "✉️" },
   ];
