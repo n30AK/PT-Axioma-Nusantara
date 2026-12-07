@@ -50,8 +50,8 @@ export default function DashboardEmployees() {
 
   return (
     <>
-      <h1>Karyawan</h1>
-      <p className="desc">Data SDM perusahaan (khusus staff/admin).</p>
+      <h1>Tim Ahli</h1>
+      <p className="desc">Struktur tim AXIOMA (khusus staff/admin).</p>
       <button className="btn" style={{ marginBottom: 18 }} onClick={() => { setForm(empty); setEditing(null); setOpen(true); }}>+ Tambah Karyawan</button>
       {loading ? <p className="loading">Memuat...</p> : rows.length === 0 ? (
         <p className="empty">Tidak ada data karyawan (RLS: hanya staff/admin yang dapat melihat).</p>

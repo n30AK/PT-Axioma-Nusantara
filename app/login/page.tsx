@@ -28,7 +28,7 @@ export default function LoginPage() {
         <h2 style={{ color: "var(--navy)", marginBottom: 6 }}>Masuk</h2>
         <p style={{ color: "var(--muted)", marginBottom: 20 }}>Masuk ke akun PT Axioma Nusantara Anda.</p>
         <div className="ok-msg" style={{ marginBottom: 16 }}>
-          <strong>Akun demo admin</strong><br />
+          <strong>Akun demo admin (SIGAP Console)</strong><br />
           admin@axioma.co.id &nbsp;•&nbsp; Admin12345!
         </div>
         {error && <div className="error-msg">{error}</div>}

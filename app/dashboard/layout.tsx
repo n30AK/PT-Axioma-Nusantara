@@ -7,10 +7,11 @@ import { supabase } from "@/lib/supabase/client";
 
 const MENU = [
   { href: "/dashboard", label: "📊 Overview" },
-  { href: "/dashboard/products", label: "📦 Produk" },
-  { href: "/dashboard/orders", label: "🧾 Pesanan" },
-  { href: "/dashboard/employees", label: "👥 Karyawan" },
-  { href: "/dashboard/projects", label: "🚀 Proyek" },
+  { href: "/dashboard/layanan", label: "🧭 Layanan S1–S16" },
+  { href: "/dashboard/konsultasi", label: "🤝 Permintaan Konsultasi" },
+  { href: "/dashboard/engagements", label: "📋 Engagement Klien" },
+  { href: "/dashboard/employees", label: "👥 Tim" },
+  { href: "/dashboard/projects", label: "🏗️ Proyek" },
   { href: "/dashboard/invoices", label: "💰 Invoice" },
   { href: "/dashboard/messages", label: "✉️ Pesan Masuk" },
 ];
@@ -32,6 +33,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="dash">
       <aside className="sidebar">
+        <div className="sidebar-brand">SIGAP <small>Project Advisory Console</small></div>
         {MENU.map((m) => (
           <Link key={m.href} href={m.href} className={pathname === m.href ? "active" : ""}>
             {m.label}

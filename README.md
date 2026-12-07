@@ -1,7 +1,10 @@
-# PT Axioma Nusantara
+# AXIOMA — PT Axioma Konsultan Proyek Nusantara
 
-Website company profile + e-commerce + dashboard ERP/SaaS untuk **PT Axioma Nusantara**,
-perusahaan solusi teknologi terpadu (software, hardware, IoT, layanan IT).
+Website company profile + katalog layanan advisory + konsultasi online + konsol
+operasional (SIGAP) untuk **AXIOMA**, perusahaan konsultan proyek independen
+(*Clarify. Resolve. Assure.*).
+
+> Sesuai Dokumen 06 — Scope Enterprise S1–S16 dalam 6 pilar.
 
 ## Stack
 
@@ -13,24 +16,25 @@ perusahaan solusi teknologi terpadu (software, hardware, IoT, layanan IT).
 
 | Area | Fitur |
 |---|---|
-| Company profile | Landing page: hero, statistik, layanan, tentang, formulir kontak (tersimpan ke `contact_messages`) |
-| E-commerce | Katalog produk (`/products`), keranjang (localStorage), checkout (`/checkout`) → `orders` + `order_items` |
-| Auth | Register/login email-password via Supabase Auth, profil otomatis dibuat oleh trigger |
-| Dashboard ERP | Overview KPI, CRUD Produk, Pesanan (ubah status), Karyawan, Proyek, Invoice, Pesan Masuk |
-| Keamanan | Row Level Security: publik hanya baca produk aktif; data ERP hanya staff/admin |
+| Company profile | Hero tagline, 6 pilar S1–S16, paket Enterprise (Core/Assurance/Full), positioning pasar, kenapa AXIOMA, SIGAP, formulir kontak |
+| Katalog layanan | `/layanan` — semua layanan S1–S16 dengan filter pilar & pencarian (data dari tabel `services`) |
+| Konsultasi | `/konsultasi` → `consultation_requests` (pilih layanan, cek COI sebelum penugasan) |
+| Auth | Register/login Supabase Auth, profil otomatis via trigger |
+| Konsol SIGAP | `/dashboard` — overview KPI, CRUD layanan, permintaan konsultasi (status baru/hubungi/deal), engagement klien, tim, proyek, invoice, pesan |
+| Keamanan | RLS: publik baca layanan aktif + kirim konsultasi; data klien/kontrak hanya staff/admin |
 
 ## Struktur Database (schema `public`)
 
-- `profiles` — profil user terhubung ke `auth.users`, role: `admin` / `staff` / `customer`
-- `products` — katalog e-commerce
-- `orders`, `order_items` — transaksi pelanggan
-- `employees` — data SDM
-- `projects`, `project_tasks` — manajemen proyek
-- `invoices` — keuangan
-- `inventory_movements` — mutasi stok
+- `profiles` — profil user, role `admin` / `staff` / `customer`
+- `services` — 16 layanan S1–S16 (kode, nama, pilar, scope inti/baru)
+- `consultation_requests` — permintaan konsultasi dari website
+- `engagements` — kontrak penugasan klien (nilai kontrak, status)
+- `employees` — tim ahli
+- `projects`, `project_tasks` — proyek yang dipantau
+- `invoices` — penagihan
 - `contact_messages` — pesan formulir kontak
 
-Migrasi awal: `init_axioma_schema` (lihat Supabase Dashboard → Database → Migrations).
+Migrasi: `init_axioma_schema`, `rework_consultancy_axioma` (Dashboard → Database → Migrations).
 
 ## Menjalankan
 
@@ -40,18 +44,21 @@ cp .env.example .env.local   # isi URL + anon key Supabase
 npm run dev                  # http://localhost:3000
 ```
 
-## Akun & Role
-
-**Akun demo admin (siap pakai):**
+## Akun Demo
 
 | Email | Password | Role |
 |---|---|---|
 | `admin@axioma.co.id` | `Admin12345!` | admin |
 
-- Email confirmation **dimatikan** (`mailer_autoconfirm=true`) sehingga pendaftaran langsung bisa dipakai tanpa SMTP.
-- Daftar akun baru otomatis berrole `customer`.
-- Email `admin@axioma.co.id` otomatis berrole `admin` (via trigger `handle_new_user`).
-- Untuk staff: ubah `role` di tabel `profiles` menjadi `staff`/`admin` lewat SQL Editor Supabase.
+- `mailer_autoconfirm=true` — pendaftaran langsung bisa dipakai tanpa SMTP.
+- Role lain: ubah `role` di tabel `profiles` lewat SQL Editor Supabase.
+
+## Batas Hukum (Dokumen 06 §5)
+
+- **S6** asuransi → kemitraan broker berlisensi OJK (AXIOMA hanya advisory)
+- **S7** opini hukum → kantor advokat mitra (contract engineering tetap di AXIOMA)
+- **S16** sertifikat → melalui LSP/lembaga berizin
+- Setiap penugasan: **COI check + deklarasi independensi** sebelum kontrak
 
 ## Supabase
 

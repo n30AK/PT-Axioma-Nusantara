@@ -3,26 +3,33 @@ export default function Footer() {
     <footer className="footer">
       <div className="container footer-grid">
         <div>
-          <strong>PT Axioma Nusantara</strong>
+          <strong>AXIOMA</strong>
+          <p style={{ fontStyle: "italic", color: "var(--teal)", marginBottom: 8 }}>
+            Clarify. Resolve. Assure.
+          </p>
           <p>
-            Perusahaan solusi teknologi terpadu — software, hardware, IoT, dan
-            layanan IT untuk transformasi digital bisnis Indonesia.
+            PT Axioma Konsultan Proyek Nusantara — konsultan proyek independen
+            untuk mid-market hingga enterprise. Fakta, bukti, kepastian.
           </p>
         </div>
         <div>
-          <strong>Menu</strong>
-          <p><a href="/#layanan">Layanan</a></p>
-          <p><a href="/products">Produk</a></p>
-          <p><a href="/dashboard">Dashboard</a></p>
+          <strong>Layanan</strong>
+          <p><a href="/layanan">Semua Layanan S1–S16</a></p>
+          <p><a href="/#paket">Paket Enterprise</a></p>
+          <p><a href="/konsultasi">Ajukan Konsultasi</a></p>
         </div>
         <div>
           <strong>Kontak</strong>
-          <p>Jl. Sudirman Kav. 52-53, Jakarta Selatan</p>
-          <p>info@axioma.co.id</p>
+          <p>Jakarta Selatan, Indonesia</p>
+          <p>advisory@axioma.co.id</p>
           <p>+62 21 5080 1234</p>
         </div>
       </div>
-      <p className="footer-copy">© {new Date().getFullYear()} PT Axioma Nusantara. Seluruh hak cipta dilindungi.</p>
+      <p className="footer-copy">
+        © {new Date().getFullYear()} PT Axioma Konsultan Proyek Nusantara. Layanan
+        asuransi bersama broker berlisensi OJK • opini hukum bersama kantor
+        advokat mitra • sertifikasi melalui LSP berizin.
+      </p>
     </footer>
   );
 }

@@ -6,27 +6,35 @@ import { supabase } from "@/lib/supabase/client";
 import { formatIDR } from "@/lib/format";
 
 export default function OverviewPage() {
-  const [stats, setStats] = useState({ products: 0, orders: 0, employees: 0, projects: 0, invoices: 0, revenue: 0, unread: 0 });
+  const [stats, setStats] = useState({
+    services: 0, consultations: 0, newConsultations: 0, engagements: 0,
+    activeEngagements: 0, contractValue: 0, employees: 0, projects: 0,
+    invoices: 0, unread: 0,
+  });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
-      const [p, o, e, pr, inv, msg] = await Promise.all([
-        supabase.from("products").select("id", { count: "exact", head: true }),
-        supabase.from("orders").select("id,total_amount", { count: "exact" }),
+      const [svc, cons, eng, emp, proj, inv, msg] = await Promise.all([
+        supabase.from("services").select("id", { count: "exact", head: true }).eq("is_active", true),
+        supabase.from("consultation_requests").select("id,status", { count: "exact" }),
+        supabase.from("engagements").select("id,status,contract_value", { count: "exact" }),
         supabase.from("employees").select("id", { count: "exact", head: true }),
         supabase.from("projects").select("id", { count: "exact", head: true }),
         supabase.from("invoices").select("id", { count: "exact", head: true }),
         supabase.from("contact_messages").select("id", { count: "exact", head: true }).eq("is_read", false),
       ]);
-      const revenue = (o.data ?? []).reduce((s: number, r: any) => s + Number(r.total_amount ?? 0), 0);
+      const engagements = eng.data ?? [];
       setStats({
-        products: p.count ?? 0,
-        orders: o.count ?? 0,
-        employees: e.count ?? 0,
-        projects: pr.count ?? 0,
+        services: svc.count ?? 0,
+        consultations: cons.count ?? 0,
+        newConsultations: (cons.data ?? []).filter((c) => c.status === "new").length,
+        engagements: engagements.length,
+        activeEngagements: engagements.filter((e) => e.status === "active").length,
+        contractValue: engagements.reduce((s, e) => s + Number(e.contract_value ?? 0), 0),
+        employees: emp.count ?? 0,
+        projects: proj.count ?? 0,
         invoices: inv.count ?? 0,
-        revenue,
         unread: msg.count ?? 0,
       });
       setLoading(false);
@@ -34,11 +42,12 @@ export default function OverviewPage() {
   }, []);
 
   const cards = [
-    { label: "Total Produk", value: stats.products, href: "/dashboard/products", icon: "📦" },
-    { label: "Total Pesanan", value: stats.orders, href: "/dashboard/orders", icon: "🧾" },
-    { label: "Pendapatan Order", value: formatIDR(stats.revenue), href: "/dashboard/orders", icon: "💵" },
-    { label: "Karyawan", value: stats.employees, href: "/dashboard/employees", icon: "👥" },
-    { label: "Proyek Aktif", value: stats.projects, href: "/dashboard/projects", icon: "🚀" },
+    { label: "Layanan Aktif", value: stats.services, href: "/dashboard/layanan", icon: "🧭" },
+    { label: "Permintaan Konsultasi", value: `${stats.consultations}${stats.newConsultations ? ` (${stats.newConsultations} baru)` : ""}`, href: "/dashboard/konsultasi", icon: "🤝" },
+    { label: "Engagement Klien", value: stats.engagements, href: "/dashboard/engagements", icon: "📋" },
+    { label: "Nilai Kontrak", value: formatIDR(stats.contractValue), href: "/dashboard/engagements", icon: "💵" },
+    { label: "Tim Ahli", value: stats.employees, href: "/dashboard/employees", icon: "👥" },
+    { label: "Proyek Dipantau", value: stats.projects, href: "/dashboard/projects", icon: "🏗️" },
     { label: "Invoice", value: stats.invoices, href: "/dashboard/invoices", icon: "💰" },
     { label: "Pesan Belum Dibaca", value: stats.unread, href: "/dashboard/messages", icon: "✉️" },
   ];
@@ -46,7 +55,7 @@ export default function OverviewPage() {
   return (
     <>
       <h1>Overview</h1>
-      <p className="desc">Ringkasan bisnis PT Axioma Nusantara — data real-time dari Supabase.</p>
+      <p className="desc">SIGAP Project Advisory Console — ringkasan operasional AXIOMA.</p>
       {loading ? (
         <p className="loading">Memuat statistik...</p>
       ) : (
