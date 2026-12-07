@@ -10,12 +10,13 @@ export default function OverviewPage() {
     services: 0, consultations: 0, newConsultations: 0, engagements: 0,
     activeEngagements: 0, contractValue: 0, employees: 0, projects: 0,
     invoices: 0, unread: 0, openClaims: 0, claimValue: 0, expiringPolicies: 0,
+    legalDocs: 0, tenders: 0, redFlags: 0,
   });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
-      const [svc, cons, eng, emp, proj, inv, msg, clm, ins] = await Promise.all([
+      const [svc, cons, eng, emp, proj, inv, msg, clm, ins, leg, tnd] = await Promise.all([
         supabase.from("services").select("id", { count: "exact", head: true }).eq("is_active", true),
         supabase.from("consultation_requests").select("id,status", { count: "exact" }),
         supabase.from("engagements").select("id,status,contract_value", { count: "exact" }),
@@ -25,6 +26,8 @@ export default function OverviewPage() {
         supabase.from("contact_messages").select("id", { count: "exact", head: true }).eq("is_read", false),
         supabase.from("claims").select("id,status,claimed_amount"),
         supabase.from("insurance_bonds").select("id,status"),
+        supabase.from("legal_documents").select("id", { count: "exact", head: true }),
+        supabase.from("tender_evaluations").select("id,red_flags"),
       ]);
       const engagements = eng.data ?? [];
       const claims = clm.data ?? [];
@@ -42,6 +45,9 @@ export default function OverviewPage() {
         openClaims: claims.filter((c) => !["settled", "rejected"].includes(c.status)).length,
         claimValue: claims.reduce((s, c) => s + Number(c.claimed_amount ?? 0), 0),
         expiringPolicies: (ins.data ?? []).filter((i) => i.status === "expiring" || i.status === "claimed").length,
+        legalDocs: leg.count ?? 0,
+        tenders: (tnd.data ?? []).length,
+        redFlags: (tnd.data ?? []).filter((t) => t.red_flags).length,
       });
       setLoading(false);
     })();
@@ -54,6 +60,8 @@ export default function OverviewPage() {
     { label: "Nilai Kontrak", value: formatIDR(stats.contractValue), href: "/dashboard/engagements", icon: "💵" },
     { label: "Klaim Berjalan", value: `${stats.openClaims} • ${formatIDR(stats.claimValue)}`, href: "/dashboard/claims", icon: "⚖️" },
     { label: "Polis Perlu Atensi", value: stats.expiringPolicies, href: "/dashboard/insurance", icon: "🛡️" },
+    { label: "Dokumen Legal", value: stats.legalDocs, href: "/dashboard/legal", icon: "📑" },
+    { label: "Paket Tender", value: `${stats.tenders}${stats.redFlags ? ` (${stats.redFlags} flag)` : ""}`, href: "/dashboard/tender", icon: "🗳️" },
     { label: "Proyek Dipantau", value: stats.projects, href: "/dashboard/projects", icon: "🏗️" },
     { label: "Tim Ahli", value: stats.employees, href: "/dashboard/employees", icon: "👥" },
     { label: "Invoice", value: stats.invoices, href: "/dashboard/invoices", icon: "💰" },
