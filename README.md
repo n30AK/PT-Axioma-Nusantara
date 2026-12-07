@@ -42,6 +42,13 @@ npm run dev                  # http://localhost:3000
 
 ## Akun & Role
 
+**Akun demo admin (siap pakai):**
+
+| Email | Password | Role |
+|---|---|---|
+| `admin@axioma.co.id` | `Admin12345!` | admin |
+
+- Email confirmation **dimatikan** (`mailer_autoconfirm=true`) sehingga pendaftaran langsung bisa dipakai tanpa SMTP.
 - Daftar akun baru otomatis berrole `customer`.
 - Email `admin@axioma.co.id` otomatis berrole `admin` (via trigger `handle_new_user`).
 - Untuk staff: ubah `role` di tabel `profiles` menjadi `staff`/`admin` lewat SQL Editor Supabase.

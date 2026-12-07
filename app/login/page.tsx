@@ -27,6 +27,10 @@ export default function LoginPage() {
       <form className="form-card" onSubmit={submit}>
         <h2 style={{ color: "var(--navy)", marginBottom: 6 }}>Masuk</h2>
         <p style={{ color: "var(--muted)", marginBottom: 20 }}>Masuk ke akun PT Axioma Nusantara Anda.</p>
+        <div className="ok-msg" style={{ marginBottom: 16 }}>
+          <strong>Akun demo admin</strong><br />
+          admin@axioma.co.id &nbsp;•&nbsp; Admin12345!
+        </div>
         {error && <div className="error-msg">{error}</div>}
         <div className="field"><label>Email</label><input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <div className="field"><label>Password</label><input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
