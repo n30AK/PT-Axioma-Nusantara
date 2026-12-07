@@ -9,7 +9,14 @@ type Project = {
   status: string; start_date: string | null; end_date: string | null; budget: number;
 };
 
+type Task = {
+  id: string; project_id: string; title: string; description: string | null;
+  assignee_id: string | null; status: string; due_date: string | null;
+};
+
 const empty = { name: "", description: "", client_name: "", status: "planning", start_date: "", end_date: "", budget: "" };
+const TASK_STATUS = ["todo", "in_progress", "done"] as const;
+const TASK_LABEL: Record<string, string> = { todo: "Belum", in_progress: "Proses", done: "Selesai" };
 
 export default function DashboardProjects() {
   const [rows, setRows] = useState<Project[]>([]);
@@ -18,6 +25,12 @@ export default function DashboardProjects() {
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
+
+  // task panel
+  const [taskProject, setTaskProject] = useState<Project | null>(null);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [newTask, setNewTask] = useState("");
+  const [taskErr, setTaskErr] = useState("");
 
   const load = async () => {
     setLoading(true);
@@ -43,15 +56,48 @@ export default function DashboardProjects() {
   };
 
   const del = async (id: string) => {
-    if (!confirm("Hapus proyek ini?")) return;
+    if (!confirm("Hapus proyek ini beserta tugasnya?")) return;
     await supabase.from("projects").delete().eq("id", id);
     load();
+  };
+
+  const openTasks = async (p: Project) => {
+    setTaskProject(p);
+    setTaskErr("");
+    setNewTask("");
+    const { data } = await supabase
+      .from("project_tasks")
+      .select("*")
+      .eq("project_id", p.id)
+      .order("created_at");
+    setTasks(data ?? []);
+  };
+
+  const addTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!taskProject || !newTask.trim()) return;
+    const { error: err } = await supabase
+      .from("project_tasks")
+      .insert({ project_id: taskProject.id, title: newTask.trim() });
+    if (err) setTaskErr(err.message);
+    else { setNewTask(""); openTasks(taskProject); }
+  };
+
+  const cycleTask = async (t: Task) => {
+    const next = TASK_STATUS[(TASK_STATUS.indexOf(t.status as any) + 1) % TASK_STATUS.length];
+    await supabase.from("project_tasks").update({ status: next }).eq("id", t.id);
+    if (taskProject) openTasks(taskProject);
+  };
+
+  const delTask = async (t: Task) => {
+    await supabase.from("project_tasks").delete().eq("id", t.id);
+    if (taskProject) openTasks(taskProject);
   };
 
   return (
     <>
       <h1>Proyek</h1>
-      <p className="desc">Manajemen proyek & klien perusahaan.</p>
+      <p className="desc">Manajemen proyek & klien — klik “Tugas” untuk membuka task tracker.</p>
       <button className="btn" style={{ marginBottom: 18 }} onClick={() => { setForm(empty); setEditing(null); setOpen(true); }}>+ Tambah Proyek</button>
       {loading ? <p className="loading">Memuat...</p> : rows.length === 0 ? (
         <p className="empty">Tidak ada data proyek (RLS: hanya staff/admin).</p>
@@ -65,7 +111,8 @@ export default function DashboardProjects() {
               <p style={{ marginTop: 8 }}><strong>Klien:</strong> {r.client_name ?? "-"}</p>
               <p><strong>Periode:</strong> {formatDate(r.start_date)} → {formatDate(r.end_date)}</p>
               <p><strong>Budget:</strong> {formatIDR(r.budget)}</p>
-              <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+              <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+                <button className="btn btn-sm" onClick={() => openTasks(r)}>✓ Tugas</button>
                 <button className="btn btn-outline btn-sm" onClick={() => { setForm({ ...r, start_date: r.start_date ?? "", end_date: r.end_date ?? "", budget: String(r.budget) }); setEditing(r.id); setOpen(true); }}>Edit</button>
                 <button className="btn btn-danger btn-sm" onClick={() => del(r.id)}>Hapus</button>
               </div>
@@ -74,6 +121,7 @@ export default function DashboardProjects() {
         </div>
       )}
 
+      {/* Modal proyek */}
       {open && (
         <div className="modal-overlay" onClick={() => setOpen(false)}>
           <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={save}>
@@ -95,6 +143,45 @@ export default function DashboardProjects() {
               <button className="btn">Simpan</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Modal tugas */}
+      {taskProject && (
+        <div className="modal-overlay" onClick={() => setTaskProject(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>✓ Tugas — {taskProject.name}</h3>
+            {taskErr && <div className="error-msg">{taskErr}</div>}
+            <form onSubmit={addTask} style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+              <input
+                placeholder="Judul tugas baru..."
+                value={newTask}
+                onChange={(e) => setNewTask(e.target.value)}
+              />
+              <button className="btn btn-sm" style={{ whiteSpace: "nowrap" }}>+ Tambah</button>
+            </form>
+            {tasks.length === 0 ? (
+              <p className="empty" style={{ padding: "24px 10px" }}>Belum ada tugas. Tambahkan tugas pertama di atas.</p>
+            ) : (
+              <ul className="task-list">
+                {tasks.map((t) => (
+                  <li key={t.id} className={`task-item task-${t.status}`}>
+                    <button className="task-check" onClick={() => cycleTask(t)} title="Klik untuk mengubah status">
+                      {t.status === "done" ? "✅" : t.status === "in_progress" ? "🔄" : "⬜"}
+                    </button>
+                    <span className={`task-title ${t.status === "done" ? "task-done" : ""}`}>{t.title}</span>
+                    <span className={`pill ${t.status === "done" ? "pill-green" : t.status === "in_progress" ? "pill-blue" : "pill-gray"}`}>
+                      {TASK_LABEL[t.status]}
+                    </span>
+                    <button className="btn btn-danger btn-sm" onClick={() => delTask(t)}>✕</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="modal-actions">
+              <button className="btn btn-outline" onClick={() => setTaskProject(null)}>Tutup</button>
+            </div>
+          </div>
         </div>
       )}
     </>
