@@ -1,0 +1,44 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase/client";
+
+const MENU = [
+  { href: "/dashboard", label: "📊 Overview" },
+  { href: "/dashboard/products", label: "📦 Produk" },
+  { href: "/dashboard/orders", label: "🧾 Pesanan" },
+  { href: "/dashboard/employees", label: "👥 Karyawan" },
+  { href: "/dashboard/projects", label: "🚀 Proyek" },
+  { href: "/dashboard/invoices", label: "💰 Invoice" },
+  { href: "/dashboard/messages", label: "✉️ Pesan Masuk" },
+];
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [checked, setChecked] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      if (!data.user) router.push("/login");
+      else setChecked(true);
+    });
+  }, [router]);
+
+  if (!checked) return <p className="loading">Memeriksa sesi...</p>;
+
+  return (
+    <div className="dash">
+      <aside className="sidebar">
+        {MENU.map((m) => (
+          <Link key={m.href} href={m.href} className={pathname === m.href ? "active" : ""}>
+            {m.label}
+          </Link>
+        ))}
+      </aside>
+      <div className="dash-main">{children}</div>
+    </div>
+  );
+}
