@@ -52,7 +52,7 @@ export default function DashboardEmployees() {
     <>
       <h1>Tim Ahli</h1>
       <p className="desc">Struktur tim AXIOMA (khusus staff/admin).</p>
-      <button className="btn" style={{ marginBottom: 18 }} onClick={() => { setForm(empty); setEditing(null); setOpen(true); }}>+ Tambah Karyawan</button>
+      <button className="btn" style={{ marginBottom: 18 }} onClick={() => { setForm(empty); setEditing(null); setOpen(true); }}>+ Tambah Anggota Tim</button>
       {loading ? <p className="loading">Memuat...</p> : rows.length === 0 ? (
         <p className="empty">Tidak ada data karyawan (RLS: hanya staff/admin yang dapat melihat).</p>
       ) : (
@@ -80,7 +80,7 @@ export default function DashboardEmployees() {
       {open && (
         <div className="modal-overlay" onClick={() => setOpen(false)}>
           <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={save}>
-            <h3>{editing ? "Edit Karyawan" : "Tambah Karyawan"}</h3>
+            <h3>{editing ? "Edit Anggota Tim" : "Tambah Anggota Tim"}</h3>
             {error && <div className="error-msg">{error}</div>}
             <div className="field"><label>Nama Lengkap</label><input required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div>
             <div className="field"><label>Email</label><input type="email" value={form.email ?? ""} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
