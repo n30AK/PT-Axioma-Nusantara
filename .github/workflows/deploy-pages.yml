@@ -1,0 +1,60 @@
+name: Build & Publish site to GitHub Pages
+
+# GitHub Pages repo ini dalam mode legacy (source: branch main, path /).
+# Workflow ini membangun static export Next.js lalu men-publish isinya ke
+# root main — GitHub Pages lalu menyajikannya sebagai situs sungguhan
+# (bukan README). Guard mencegah loop: commit publish tidak memicu ulang.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message || '', 'chore(deploy):')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build static export (basePath /PT-Axioma-Nusantara)
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://nnrsplorcunglmqormdd.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ucnNwbG9yY3VuZ2xtcW9ybWRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2MTUzMjgsImV4cCI6MjExMjE5MTMyOH0.MwG1GTdd7ANF6k0axDKqgwir4wytOPOXK3mHhRoSstY
+
+      - name: Publish export to repository root
+        run: |
+          rm -rf _next images layanan konsultasi login register dashboard 404.html index.html
+          cp -r out/. .
+          touch .nojekyll
+
+      - name: Commit published site
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Site already up to date"
+            exit 0
+          fi
+          git commit -m "chore(deploy): publish static site to Pages"
+          git push

@@ -43,7 +43,7 @@ export default function Navbar() {
 
   const logout = async () => {
     await supabase.auth.signOut();
-    window.location.href = "/";
+    window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`;
   };
 
   return (

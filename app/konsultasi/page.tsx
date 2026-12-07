@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase/client";
 
 type Service = { code: string; name: string; pillar: string };
@@ -64,7 +65,7 @@ export default function ConsultationPage() {
             Tim advisory AXIOMA akan menghubungi Anda dalam 1×24 jam kerja.
             Setiap penugasan akan melewati cek konflik kepentingan terlebih dahulu.
           </p>
-          <a href="/" className="btn">Kembali ke Beranda</a>
+          <Link href="/" className="btn">Kembali ke Beranda</Link>
         </div>
       </div>
     );
