@@ -10,13 +10,13 @@ export default function OverviewPage() {
     services: 0, consultations: 0, newConsultations: 0, engagements: 0,
     activeEngagements: 0, contractValue: 0, employees: 0, projects: 0,
     invoices: 0, unread: 0, openClaims: 0, claimValue: 0, expiringPolicies: 0,
-    legalDocs: 0, tenders: 0, redFlags: 0,
+    legalDocs: 0, tenders: 0, redFlags: 0, zeroScore: null as number | null,
   });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
-      const [svc, cons, eng, emp, proj, inv, msg, clm, ins, leg, tnd] = await Promise.all([
+      const [svc, cons, eng, emp, proj, inv, msg, clm, ins, leg, tnd, ai] = await Promise.all([
         supabase.from("services").select("id", { count: "exact", head: true }).eq("is_active", true),
         supabase.from("consultation_requests").select("id,status", { count: "exact" }),
         supabase.from("engagements").select("id,status,contract_value", { count: "exact" }),
@@ -28,6 +28,7 @@ export default function OverviewPage() {
         supabase.from("insurance_bonds").select("id,status"),
         supabase.from("legal_documents").select("id", { count: "exact", head: true }),
         supabase.from("tender_evaluations").select("id,red_flags"),
+        supabase.from("ai_audit_runs").select("score").order("created_at", { ascending: false }).limit(1),
       ]);
       const engagements = eng.data ?? [];
       const claims = clm.data ?? [];
@@ -48,12 +49,20 @@ export default function OverviewPage() {
         legalDocs: leg.count ?? 0,
         tenders: (tnd.data ?? []).length,
         redFlags: (tnd.data ?? []).filter((t) => t.red_flags).length,
+        zeroScore: (ai.data ?? []).length > 0 ? Number(ai.data![0].score) : null,
       });
       setLoading(false);
     })();
   }, []);
 
   const cards = [
+    {
+      label: "Zero Error Score",
+      value: stats.zeroScore == null ? "belum audit" : `${stats.zeroScore}${stats.zeroScore >= 100 ? " ✅" : ""}`,
+      href: "/dashboard/ai-quality",
+      icon: "🤖",
+      highlight: stats.zeroScore != null && stats.zeroScore < 95,
+    },
     { label: "Layanan Aktif", value: stats.services, href: "/dashboard/layanan", icon: "🧭" },
     { label: "Permintaan Konsultasi", value: `${stats.consultations}${stats.newConsultations ? ` (${stats.newConsultations} baru)` : ""}`, href: "/dashboard/konsultasi", icon: "🤝" },
     { label: "Engagement Klien", value: stats.engagements, href: "/dashboard/engagements", icon: "📋" },
@@ -77,7 +86,12 @@ export default function OverviewPage() {
       ) : (
         <div className="grid grid-4">
           {cards.map((c) => (
-            <Link href={c.href} className="card" key={c.label}>
+            <Link
+              href={c.href}
+              className="card"
+              key={c.label}
+              style={(c as any).highlight ? { border: "2px solid #dc2626" } : (c as any).value === "belum audit" ? { border: "2px dashed var(--border)" } : {}}
+            >
               <div style={{ fontSize: 26 }}>{c.icon}</div>
               <div className="kpi">{c.value}</div>
               <div className="kpi-label">{c.label}</div>

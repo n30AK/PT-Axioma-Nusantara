@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase/client";
 
 const MENU = [
   { href: "/dashboard", label: "📊 Overview" },
+  { href: "/dashboard/ai-quality", label: "🤖 Zero Error (AI)" },
   { href: "/dashboard/layanan", label: "🧭 Layanan S1–S16" },
   { href: "/dashboard/konsultasi", label: "🤝 Permintaan Konsultasi" },
   { href: "/dashboard/engagements", label: "📋 Engagement Klien" },
@@ -16,6 +17,8 @@ const MENU = [
   { href: "/dashboard/legal", label: "⚖️ Legal Registry" },
   { href: "/dashboard/tender", label: "🗳️ Tender Evaluation" },
   { href: "/dashboard/invoices", label: "💰 Invoice" },
+  { href: "/dashboard/academy", label: "🎓 Academy" },
+  { href: "/dashboard/esg", label: "🌱 ESG" },
   { href: "/dashboard/employees", label: "👥 Tim" },
   { href: "/dashboard/messages", label: "✉️ Pesan Masuk" },
 ];

@@ -1,0 +1,181 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase/client";
+
+type Metric = {
+  id: string; project_name: string; category: string; indicator: string;
+  unit: string | null; target: number; actual: number; period: string;
+  status: string; certification: string | null; notes: string | null;
+};
+
+const empty = {
+  project_name: "", category: "environment", indicator: "", unit: "",
+  target: "0", actual: "0", period: "2026-Q4", status: "on_track",
+  certification: "", notes: "",
+};
+
+const CAT: Record<string, { l: string; icon: string; cls: string }> = {
+  environment: { l: "Lingkungan", icon: "🌱", cls: "pill-green" },
+  social: { l: "Sosial", icon: "🤝", cls: "pill-blue" },
+  governance: { l: "Tata Kelola", icon: "🏛️", cls: "pill-gray" },
+};
+const STATUS: Record<string, { l: string; p: string }> = {
+  on_track: { l: "Sesuai Target", p: "pill-green" },
+  at_risk: { l: "Berisiko", p: "pill-amber" },
+  off_track: { l: "Meleset", p: "pill-red" },
+};
+
+export default function DashboardEsg() {
+  const [rows, setRows] = useState<Metric[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState<any>(empty);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  const [cat, setCat] = useState("all");
+
+  const load = async () => {
+    setLoading(true);
+    const { data } = await supabase.from("esg_metrics").select("*").order("category").order("project_name");
+    setRows(data ?? []);
+    setLoading(false);
+  };
+  useEffect(() => { load(); }, []);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    const payload = {
+      project_name: form.project_name, category: form.category, indicator: form.indicator,
+      unit: form.unit || null, target: Number(form.target) || 0, actual: Number(form.actual) || 0,
+      period: form.period, status: form.status,
+      certification: form.certification || null, notes: form.notes || null,
+    };
+    const res = editing
+      ? await supabase.from("esg_metrics").update(payload).eq("id", editing)
+      : await supabase.from("esg_metrics").insert(payload);
+    if (res.error) setError(res.error.message);
+    else { setOpen(false); setEditing(null); setForm(empty); load(); }
+  };
+
+  const del = async (id: string) => {
+    if (!confirm("Hapus indikator ini?")) return;
+    await supabase.from("esg_metrics").delete().eq("id", id);
+    load();
+  };
+
+  const filtered = rows.filter((r) => cat === "all" || r.category === cat);
+  const onTrack = rows.filter((r) => r.status === "on_track").length;
+  const risk = rows.filter((r) => r.status !== "on_track").length;
+  const score = rows.length ? Math.round((onTrack / rows.length) * 100) : 100;
+
+  return (
+    <>
+      <h1>ESG &amp; Sustainability Dashboard</h1>
+      <p className="desc">
+        Modul S11 — indikator hijau per proyek (GREEN/EDGE/LEED, AMDAL, ESG framework).
+        {" "}<strong style={{ color: score >= 80 ? "#047857" : score >= 60 ? "#b45309" : "#dc2626" }}>
+          Skor keberlanjutan {score}%
+        </strong> • {onTrack} sesuai target • {risk} perlu intervensi.
+      </p>
+
+      <div className="toolbar">
+        <select value={cat} onChange={(e) => setCat(e.target.value)} style={{ width: "auto" }}>
+          <option value="all">Semua Kategori</option>
+          <option value="environment">🌱 Lingkungan</option>
+          <option value="social">🤝 Sosial</option>
+          <option value="governance">🏛️ Tata Kelola</option>
+        </select>
+        <span style={{ flex: 1 }} />
+        <button className="btn" onClick={() => { setForm(empty); setEditing(null); setOpen(true); }}>+ Indikator</button>
+      </div>
+
+      {loading ? <p className="loading">Memuat...</p> : filtered.length === 0 ? (
+        <p className="empty">Tidak ada indikator.</p>
+      ) : (
+        <div className="grid grid-3">
+          {filtered.map((m) => {
+            const pct = m.target ? Math.round((m.actual / m.target) * 100) : 100;
+            const good = m.status === "on_track";
+            return (
+              <div className="card" key={m.id} style={{ borderTop: `3px solid ${good ? "#10b981" : m.status === "at_risk" ? "#f59e0b" : "#ef4444"}` }}>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span className={`pill ${CAT[m.category].cls}`}>{CAT[m.category].icon} {CAT[m.category].l}</span>
+                  <span className={`pill ${STATUS[m.status].p}`}>{STATUS[m.status].l}</span>
+                </div>
+                <h3 style={{ marginTop: 10, fontSize: 18 }}>{m.indicator}</h3>
+                <p style={{ fontSize: 13.5, color: "var(--muted)" }}>{m.project_name} • {m.period}</p>
+                <div style={{ display: "flex", gap: 18, margin: "12px 0 8px" }}>
+                  <div>
+                    <div style={{ fontSize: 12, color: "var(--muted)" }}>Target</div>
+                    <strong style={{ fontSize: 20, color: "var(--navy)" }}>{m.target}</strong>
+                    <span style={{ fontSize: 12, color: "var(--muted)" }}> {m.unit}</span>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 12, color: "var(--muted)" }}>Aktual</div>
+                    <strong style={{ fontSize: 20, color: good ? "#047857" : "#dc2626" }}>{m.actual}</strong>
+                    <span style={{ fontSize: 12, color: "var(--muted)" }}> {m.unit}</span>
+                  </div>
+                </div>
+                <div style={{ background: "#e2e8f0", borderRadius: 999, height: 8, overflow: "hidden" }}>
+                  <div style={{ width: `${Math.min(100, pct)}%`, height: "100%", background: good ? "#10b981" : m.status === "at_risk" ? "#f59e0b" : "#ef4444" }} />
+                </div>
+                {m.certification && <p style={{ fontSize: 13, marginTop: 8 }}>🏅 {m.certification}</p>}
+                {m.notes && <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>{m.notes}</p>}
+                <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                  <button className="btn btn-outline btn-sm" onClick={() => {
+                    setForm({ ...m, unit: m.unit ?? "", target: String(m.target), actual: String(m.actual), certification: m.certification ?? "", notes: m.notes ?? "" });
+                    setEditing(m.id); setOpen(true);
+                  }}>Edit</button>
+                  <button className="btn btn-danger btn-sm" onClick={() => del(m.id)}>Hapus</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {open && (
+        <div className="modal-overlay" onClick={() => setOpen(false)}>
+          <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={save}>
+            <h3>{editing ? "Edit Indikator" : "Indikator ESG Baru"}</h3>
+            {error && <div className="error-msg">{error}</div>}
+            <div className="field"><label>Proyek</label><input required value={form.project_name} onChange={(e) => setForm({ ...form, project_name: e.target.value })} /></div>
+            <div className="field" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <div><label>Kategori</label>
+                <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+                  <option value="environment">Lingkungan</option>
+                  <option value="social">Sosial</option>
+                  <option value="governance">Tata Kelola</option>
+                </select>
+              </div>
+              <div><label>Periode</label><input value={form.period} onChange={(e) => setForm({ ...form, period: e.target.value })} placeholder="2026-Q4" /></div>
+            </div>
+            <div className="field"><label>Indikator</label><input required value={form.indicator} onChange={(e) => setForm({ ...form, indicator: e.target.value })} placeholder="mis. Intensitas emisi operasional" /></div>
+            <div className="field" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+              <div><label>Satuan</label><input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="tCO2e" /></div>
+              <div><label>Target</label><input type="number" step="0.01" value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} /></div>
+              <div><label>Aktual</label><input type="number" step="0.01" value={form.actual} onChange={(e) => setForm({ ...form, actual: e.target.value })} /></div>
+            </div>
+            <div className="field" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <div><label>Status</label>
+                <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                  <option value="on_track">Sesuai Target</option>
+                  <option value="at_risk">Berisiko</option>
+                  <option value="off_track">Meleset</option>
+                </select>
+              </div>
+              <div><label>Sertifikasi (opsional)</label><input value={form.certification} onChange={(e) => setForm({ ...form, certification: e.target.value })} placeholder="GREEN/EDGE/LEED" /></div>
+            </div>
+            <div className="field"><label>Catatan</label><textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" onClick={() => setOpen(false)}>Batal</button>
+              <button className="btn">Simpan</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}

@@ -366,6 +366,47 @@ tr:last-child td { border-bottom: none; }
 .task-done { text-decoration: line-through; color: var(--muted); }
 .task-in_progress .task-title { font-weight: 600; color: var(--navy); }
 
+/* ---- Zero Error Console ---- */
+.qe-board {
+  display: grid; grid-template-columns: 300px 1fr; gap: 24px;
+  background: #fff; border: 1px solid var(--border); border-radius: 14px;
+  padding: 24px; box-shadow: 0 8px 30px rgba(11,31,58,.06);
+}
+.qe-score {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; border: 3px solid var(--border); border-radius: 14px;
+  padding: 26px 16px; background: linear-gradient(180deg, #f8fafc, #fff);
+}
+.qe-score-num { font-size: 72px; font-weight: 800; line-height: 1; letter-spacing: -3px; }
+.qe-score-label { font-size: 14px; font-weight: 700; margin-top: 8px; color: var(--navy); }
+.qe-score-sub { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+.qe-agents { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; align-content: center; }
+.qe-agent {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+  background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;
+  transition: .2s;
+}
+.qe-agent strong { display: block; font-size: 14px; color: var(--navy); }
+.qe-agent small { display: block; font-size: 11.5px; color: var(--muted); }
+.qe-agent-icon { font-size: 22px; }
+.qe-agent .pill { margin-left: auto; font-size: 11px; white-space: nowrap; }
+.qe-agent-active { border-color: var(--teal); background: #ecfdf5; animation: qe-pulse 1s infinite alternate; }
+.qe-agent-done { background: #fff; }
+@keyframes qe-pulse { from { box-shadow: 0 0 0 0 rgba(20,184,166,.35); } to { box-shadow: 0 0 0 6px rgba(20,184,166,0); } }
+.qe-pdca {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px;
+}
+.qe-pdca div {
+  background: var(--navy); color: #fff; border-radius: 10px; padding: 14px 16px;
+}
+.qe-pdca strong { display: block; color: var(--teal); font-size: 13px; letter-spacing: 1.5px; margin-bottom: 4px; }
+.qe-pdca span { font-size: 12.5px; color: rgba(255,255,255,.75); line-height: 1.45; }
+@media (max-width: 900px) {
+  .qe-board { grid-template-columns: 1fr; }
+  .qe-agents { grid-template-columns: 1fr; }
+  .qe-pdca { grid-template-columns: repeat(2, 1fr); }
+}
+
 /* ---- CTA band ---- */
 .t-cta { position: relative; padding: 110px 0; overflow: hidden; color: #fff; text-align: center; }
 .t-cta-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
