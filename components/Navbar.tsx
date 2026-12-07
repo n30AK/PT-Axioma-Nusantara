@@ -23,28 +23,17 @@ const PILLAR_ORDER = [
 ];
 
 export default function Navbar() {
-  const [email, setEmail] = useState<string | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
-    const { data: listener } = supabase.auth.onAuthStateChange((_e, session) =>
-      setEmail(session?.user?.email ?? null)
-    );
     supabase
       .from("services")
       .select("id, code, name, pillar, description, scope")
       .eq("is_active", true)
       .order("code")
       .then(({ data }) => setServices(data ?? []));
-    return () => listener.subscription.unsubscribe();
   }, []);
-
-  const logout = async () => {
-    await supabase.auth.signOut();
-    window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`;
-  };
 
   return (
     <header className="nav">
@@ -85,14 +74,6 @@ export default function Navbar() {
         <Link href="/#tentang">Tentang</Link>
         <Link href="/#kontak">Kontak</Link>
         <Link href="/konsultasi" className="btn btn-sm">Ajukan Konsultasi</Link>
-        {email ? (
-          <>
-            <Link href="/dashboard" className="btn btn-ghost btn-sm">Dashboard</Link>
-            <button className="btn btn-ghost btn-sm" onClick={logout}>Keluar</button>
-          </>
-        ) : (
-          <Link href="/login" className="btn btn-ghost btn-sm">Masuk</Link>
-        )}
       </nav>
     </header>
   );
