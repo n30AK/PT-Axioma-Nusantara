@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { formatDate } from "@/lib/format";
 import EnterpriseModal, { F } from "@/components/enterprise/EnterpriseModal";
+import { exportCSV } from "@/lib/export";
 
 interface ReportRow {
   id: string; report_number: string; channel: string; is_anonymous: boolean;
@@ -153,7 +154,15 @@ export default function PengaduanPage() {
             Kanal resmi Doc 06 — kerahasiaan dijamin, pelapor anonim didukung, investigasi berjenjang
           </div>
         </div>
-        <button className="btn btn-primary" onClick={openModal}>＋ Catat Pengaduan</button>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button className="btn btn-secondary" onClick={() => exportCSV(rows.map((r) => ({
+            no: r.report_number, kanal: r.channel, anonim: r.is_anonymous ? "ya" : "tidak",
+            pelapor: r.is_anonymous ? "Anonim" : (r.reporter_name ?? ""), kategori: r.category,
+            subjek: r.subject, severitas: r.severity, kerahasiaan: r.confidentiality,
+            status: r.status, penanggung: r.assigned_to ?? "", tutup: r.closed_date ?? "",
+          })), "pengaduan.csv")}>⬇ Export</button>
+          <button className="btn btn-primary" onClick={openModal}>＋ Catat Pengaduan</button>
+        </div>
       </div>
 
       <div className="grid grid-4" style={{ marginBottom: 16 }}>

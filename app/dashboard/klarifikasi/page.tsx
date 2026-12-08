@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { formatDate } from "@/lib/format";
 import EnterpriseModal, { F } from "@/components/enterprise/EnterpriseModal";
+import { exportCSV } from "@/lib/export";
 
 type Rfi = {
   id: string; rfi_number: string; project_name: string;
@@ -186,6 +187,12 @@ export default function KlarifikasiPage() {
           {Object.entries(STATUS).map(([v, s]) => <option key={v} value={v}>{s.l}</option>)}
         </select>
         <span style={{ flex: 1 }} />
+        <button className="btn btn-outline" onClick={() => exportCSV(filtered.map((r) => ({
+          no: r.rfi_number, proyek: r.project_name, pihak: r.submitted_by_party, subjek: r.subject,
+          status: r.status, prioritas: r.priority, diajukan: r.submitted_date,
+          tenggat: r.due_date ?? "", respons: r.response_date ?? "", selesai: r.completed_date ?? "",
+          penanggung: r.assigned_to ?? "",
+        })), "klarifikasi-rfi.csv")}>⬇ Export</button>
         <button className="btn" onClick={openNew}>+ Ajukan RFI</button>
       </div>
 
