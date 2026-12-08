@@ -4,12 +4,18 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { AGENTS, runAllAgents, type Finding, type Severity } from "@/lib/agents";
 import { formatDate } from "@/lib/format";
+import EnterpriseModal, { F } from "@/components/enterprise/EnterpriseModal";
 
 type Run = {
   id: string; score: number; critical_count: number; warning_count: number;
   info_count: number; agents_run: number; created_at: string;
+  scope: string | null; triggered_by: string | null;
 };
-type FindingRow = Finding & { id: string; resolved: boolean; created_at: string };
+type FindingRow = Finding & {
+  id: string; resolved: boolean; created_at: string;
+  root_cause: string | null; remediation_notes: string | null;
+  assignee: string | null; due_date: string | null; verified: boolean;
+};
 
 const SEV_META: Record<Severity, { label: string; cls: string; weight: number }> = {
   critical: { label: "KRITIS", cls: "pill-red", weight: 15 },
@@ -38,6 +44,11 @@ export default function AiQualityPage() {
   const [lastScore, setLastScore] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | Severity | "open">("all");
+  const [editing, setEditing] = useState<FindingRow | null>(null);
+  const [form, setForm] = useState({
+    root_cause: "", remediation_notes: "", assignee: "", due_date: "", verified: false,
+  });
+  const [error, setError] = useState("");
 
   const load = async () => {
     setLoading(true);
@@ -71,6 +82,35 @@ export default function AiQualityPage() {
     load();
   };
 
+  const openCapa = (f: FindingRow) => {
+    setEditing(f);
+    setForm({
+      root_cause: f.root_cause ?? "", remediation_notes: f.remediation_notes ?? "",
+      assignee: f.assignee ?? "", due_date: f.due_date ?? "", verified: f.verified ?? false,
+    });
+    setError("");
+  };
+
+  const saveCapa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    if (form.verified && !form.remediation_notes.trim()) {
+      setError("Verifikasi menuntut bukti remediasi — isi catatan remediasi.");
+      return;
+    }
+    const { error: err } = await supabase.from("ai_findings").update({
+      root_cause: form.root_cause.trim() || null,
+      remediation_notes: form.remediation_notes.trim() || null,
+      assignee: form.assignee.trim() || null,
+      due_date: form.due_date || null,
+      verified: form.verified,
+      resolved: form.verified ? true : editing.resolved,
+    }).eq("id", editing.id);
+    if (err) { setError(err.message); return; }
+    setEditing(null);
+    load();
+  };
+
   const openFindings = findings.filter((f) => !f.resolved);
   const shown = findings.filter((f) =>
     filter === "all" ? true : filter === "open" ? !f.resolved : f.severity === filter
@@ -83,7 +123,8 @@ export default function AiQualityPage() {
       <h1>Zero Error Console — Multi-Agent AI</h1>
       <p className="desc">
         Sistem manajemen mutu berbasis 6 agen audit independen (SOP-DQ-001 s/d SOP-INS-005).
-        Target: <strong>skor 100 — zero error</strong>.
+        Setiap temuan ditangani dengan siklus <strong>CAPA</strong> (Corrective & Preventive Action):
+        akar penyebab → remediasi → verifikasi.
       </p>
 
       {/* ===== SCORE BOARD ===== */}
@@ -148,7 +189,7 @@ export default function AiQualityPage() {
         <div><strong>PLAN</strong><span>6 SOP terotomasi menjadi agen audit</span></div>
         <div><strong>DO</strong><span>Audit dijalankan satu klik ke seluruh tabel</span></div>
         <div><strong>CHECK</strong><span>Temuan berbobot: kritis −15, peringatan −6, info −2</span></div>
-        <div><strong>ACT</strong><span>Resolve temuan → skor kembali ke 100</span></div>
+        <div><strong>ACT</strong><span>CAPA: akar penyebab → remediasi → verifikasi</span></div>
       </div>
 
       {/* ===== FINDINGS ===== */}
@@ -182,18 +223,29 @@ export default function AiQualityPage() {
                       {SEV_META[f.severity as Severity].label}
                     </span>
                     <span className="pill pill-gray">{agent ? `${agent.icon} ${agent.name}` : f.agent}</span>
+                    {f.verified && <span className="pill pill-green">Terverifikasi</span>}
                   </span>
                 </div>
                 <p style={{ marginTop: 6, color: "var(--muted)", fontSize: 14.5 }}>{f.detail}</p>
                 <p style={{ marginTop: 6, fontSize: 14 }}>
                   <strong>💡 Tindakan:</strong> {f.recommendation}
                 </p>
+                {f.root_cause && (
+                  <p style={{ marginTop: 4, fontSize: 13.5, color: "var(--muted)" }}>
+                    <strong>Akar penyebab:</strong> {f.root_cause}
+                    {f.assignee && <> · 👤 {f.assignee}</>}
+                    {f.due_date && <> · 📅 {f.due_date}</>}
+                  </p>
+                )}
                 <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                   <button
                     className={`btn btn-sm ${f.resolved ? "btn-outline" : ""}`}
                     onClick={() => toggleResolved(f)}
                   >
                     {f.resolved ? "↺ Buka Kembali" : "✓ Tandai Selesai"}
+                  </button>
+                  <button className="btn btn-sm btn-outline" onClick={() => openCapa(f)}>
+                    Form CAPA
                   </button>
                   <span style={{ fontSize: 13, color: "var(--muted)", alignSelf: "center" }}>
                     {formatDate(f.created_at)}
@@ -204,6 +256,74 @@ export default function AiQualityPage() {
           })}
         </div>
       )}
+
+      {/* ===== CAPA MODAL ===== */}
+      <EnterpriseModal
+        open={!!editing}
+        title="CAPA Temuan — Corrective & Preventive Action"
+        standard="ISO 9001 §10.2 — akar penyebab, tindakan korektif/pencegahan, dan verifikasi keefektifan."
+        onClose={() => setEditing(null)}
+        onSubmit={saveCapa}
+        submitLabel="Simpan CAPA"
+        error={error}
+        sections={[
+          {
+            title: "Temuan Audit",
+            fields: (
+              <>
+                <F label="Judul" span={2}><input value={editing?.title ?? ""} disabled /></F>
+                <F label="Agen Auditor" hint="SOP sumber temuan.">
+                  <input value={editing ? `${AGENTS.find((a) => a.id === editing.agent)?.name ?? editing.agent} (${editing.agent})` : ""} disabled />
+                </F>
+                <F label="Severity">
+                  <input value={editing ? SEV_META[editing.severity as Severity].label : ""} disabled />
+                </F>
+                <F label="Detail" span={2}><textarea rows={3} value={editing?.detail ?? ""} disabled /></F>
+                <F label="Rekomendasi" span={2}><textarea rows={2} value={editing?.recommendation ?? ""} disabled /></F>
+              </>
+            ),
+          },
+          {
+            title: "Akar Penyebab & Remedi",
+            hint: "Analisis 5-Whys atau diagram sebab-akar untuk temuan kritis.",
+            fields: (
+              <>
+                <F label="Akar Penyebab (Root Cause)" span={2}>
+                  <textarea rows={2} value={form.root_cause} onChange={(e) => setForm({ ...form, root_cause: e.target.value })} placeholder="mis. Tidak ada validasi server-side pada kolom X…" />
+                </F>
+                <F label="Tindakan Korektif & Pencegahan" span={2}>
+                  <textarea rows={3} value={form.remediation_notes} onChange={(e) => setForm({ ...form, remediation_notes: e.target.value })} placeholder="mis. Tambah constraint CHECK + unit test regresi…" />
+                </F>
+              </>
+            ),
+          },
+          {
+            title: "Penugasan & Verifikasi",
+            hint: "Temuan hanya ditutup setelah verifikasi keefektan tercatat.",
+            fields: (
+              <>
+                <F label="Penanggung Jawab">
+                  <input value={form.assignee} onChange={(e) => setForm({ ...form, assignee: e.target.value })} placeholder="mis. Tim QA" />
+                </F>
+                <F label="Tenggat Perbaikan">
+                  <input type="date" value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} />
+                </F>
+                <F label="Status Verifikasi" hint="Centang bila bukti keefektan sudah diperiksa.">
+                  <select value={form.verified ? "1" : "0"} onChange={(e) => setForm({ ...form, verified: e.target.value === "1" })}>
+                    <option value="0">Belum diverifikasi</option>
+                    <option value="1">Terverifikasi — tutup temuan</option>
+                  </select>
+                </F>
+                <F label="Skor Dampak" hint="Penalti temuan pada skor audit.">
+                  <div className="ent-computed">
+                    {editing ? `−${SEV_META[editing.severity as Severity].weight} poin` : "—"}
+                  </div>
+                </F>
+              </>
+            ),
+          },
+        ]}
+      />
 
       {/* ===== RUN HISTORY ===== */}
       {runs.length > 0 && (

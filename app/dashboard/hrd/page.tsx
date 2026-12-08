@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { formatIDR, formatDate } from "@/lib/format";
+import EnterpriseModal, { F } from "@/components/enterprise/EnterpriseModal";
 
 type Employee = { id: string; full_name: string; position: string; department: string; salary: number };
 type Attendance = {
@@ -13,10 +14,15 @@ type Payroll = {
   id: string; employee_id: string; period: string; basic_salary: number; allowances: number;
   deductions: number; overtime_pay: number; bpjs: number; pph21: number; net_amount: number;
   status: string; paid_date: string | null; notes: string | null; employees?: Employee;
+  payment_method: string; bank_account: string | null;
 };
 
 const ATT_STATUS = ["present", "absent", "leave", "remote", "sick", "overtime"] as const;
 const emptyAtt = { employee_id: "", work_date: "", status: "present", hours: 8, notes: "" };
+const emptyPay = {
+  id: "", basic_salary: "", allowances: "", overtime_pay: "", deductions: "",
+  bpjs: "", pph21: "", payment_method: "transfer", bank_account: "", notes: "",
+};
 
 export default function HrdPage() {
   const [tab, setTab] = useState<"att" | "pay">("att");
@@ -28,6 +34,8 @@ export default function HrdPage() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [period, setPeriod] = useState("2026-12");
+  const [payForm, setPayForm] = useState<any>(emptyPay);
+  const [payOpen, setPayOpen] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -81,6 +89,38 @@ export default function HrdPage() {
     load();
   };
 
+  const openPayEdit = (r: Payroll) => {
+    setPayForm({
+      id: r.id, basic_salary: String(r.basic_salary), allowances: String(r.allowances),
+      overtime_pay: String(r.overtime_pay), deductions: String(r.deductions),
+      bpjs: String(r.bpjs), pph21: String(r.pph21),
+      payment_method: r.payment_method ?? "transfer", bank_account: r.bank_account ?? "",
+      notes: r.notes ?? "",
+    });
+    setPayOpen(true);
+    setError("");
+  };
+
+  const savePayEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    const basic = Number(payForm.basic_salary) || 0;
+    const allowances = Number(payForm.allowances) || 0;
+    const overtime = Number(payForm.overtime_pay) || 0;
+    const deductions = Number(payForm.deductions) || 0;
+    const bpjs = Number(payForm.bpjs) || 0;
+    const pph21 = Number(payForm.pph21) || 0;
+    const net = basic + allowances + overtime - deductions - bpjs - pph21;
+    if (net < 0) { setError("Komponen negatif — net payout tidak boleh < 0."); return; }
+    const { error: err } = await supabase.from("hrm_payroll").update({
+      basic_salary: basic, allowances, overtime_pay: overtime, deductions, bpjs, pph21,
+      net_amount: net, payment_method: payForm.payment_method,
+      bank_account: payForm.bank_account || null, notes: payForm.notes || null,
+    }).eq("id", payForm.id);
+    if (err) setError(err.message);
+    else { setPayOpen(false); load(); }
+  };
+
   const markPaid = async (id: string) => {
     await supabase.from("hrm_payroll").update({ status: "paid", paid_date: new Date().toISOString().slice(0, 10) }).eq("id", id);
     load();
@@ -98,6 +138,10 @@ export default function HrdPage() {
   const periodRows = pay.filter((p) => p.period === period);
   const totalNet = periodRows.reduce((s, p) => s + Number(p.net_amount), 0);
   const totalCost = periodRows.reduce((s, p) => s + Number(p.basic_salary) + Number(p.allowances) + Number(p.overtime_pay), 0);
+
+  const pBasic = Number(payForm.basic_salary) || 0;
+  const pNet = pBasic + (Number(payForm.allowances) || 0) + (Number(payForm.overtime_pay) || 0)
+    - (Number(payForm.deductions) || 0) - (Number(payForm.bpjs) || 0) - (Number(payForm.pph21) || 0);
 
   return (
     <>
@@ -121,7 +165,7 @@ export default function HrdPage() {
         )}
       </div>
 
-      {error && <div className="error-msg" style={{ marginBottom: 14 }}>{error}</div>}
+      {error && !payOpen && !open && <div className="error-msg" style={{ marginBottom: 14 }}>{error}</div>}
 
       {loading ? <p className="loading">Memuat...</p> : tab === "att" ? (
         att.length === 0 ? <p className="empty">Belum ada catatan absensi.</p> : (
@@ -168,8 +212,9 @@ export default function HrdPage() {
                     <td>-{formatIDR(r.pph21)}</td>
                     <td><strong>{formatIDR(r.net_amount)}</strong></td>
                     <td><span className={`pill ${r.status === "paid" ? "pill-green" : r.status === "processed" ? "pill-blue" : "pill-gray"}`}>{r.status}</span></td>
-                    <td>
-                      {r.status !== "paid" && <button className="btn btn-outline btn-sm" onClick={() => markPaid(r.id)}>Tandai Dibayar</button>}{" "}
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      <button className="btn btn-outline btn-sm" onClick={() => openPayEdit(r)}>Ubah</button>{" "}
+                      {r.status !== "paid" && <button className="btn btn-outline btn-sm" onClick={() => markPaid(r.id)}>Bayar</button>}{" "}
                       <button className="btn btn-danger btn-sm" onClick={() => delPay(r.id)}>Hapus</button>
                     </td>
                   </tr>
@@ -180,32 +225,112 @@ export default function HrdPage() {
         </>
       )}
 
-      {open && (
-        <div className="modal-overlay" onClick={() => setOpen(false)}>
-          <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={saveAtt}>
-            <h3>Catat Absensi</h3>
-            {error && <div className="error-msg">{error}</div>}
-            <div className="field"><label>Karyawan *</label>
-              <select required value={form.employee_id} onChange={(e) => setForm({ ...form, employee_id: e.target.value })}>
-                <option value="">— pilih —</option>
-                {employees.map((emp) => <option key={emp.id} value={emp.id}>{emp.full_name} ({emp.department})</option>)}
-              </select>
-            </div>
-            <div className="field"><label>Tanggal *</label><input required type="date" value={form.work_date} onChange={(e) => setForm({ ...form, work_date: e.target.value })} /></div>
-            <div className="field"><label>Status</label>
-              <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-                {ATT_STATUS.map((s) => <option key={s}>{s}</option>)}
-              </select>
-            </div>
-            <div className="field"><label>Jam Kerja</label><input type="number" min="0" max="24" step="0.5" value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} /></div>
-            <div className="field"><label>Catatan</label><input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
-            <div className="modal-actions">
-              <button type="button" className="btn btn-outline" onClick={() => setOpen(false)}>Batal</button>
-              <button className="btn">Simpan</button>
-            </div>
-          </form>
-        </div>
-      )}
+      {/* ===== Form Absensi Enterprise ===== */}
+      <EnterpriseModal
+        open={open}
+        title="Catat Absensi"
+        standard="Workforce attendance · ISO 30414 — identitas karyawan, status kehadiran, jam kerja, dan catatan pengecualian."
+        onClose={() => { setOpen(false); }}
+        onSubmit={saveAtt}
+        submitLabel="Simpan Absensi"
+        error={error}
+        sections={[
+          {
+            title: "Identitas & Jadwal",
+            fields: (
+              <>
+                <F label="Karyawan" required span={2}>
+                  <select required value={form.employee_id} onChange={(e) => setForm({ ...form, employee_id: e.target.value })}>
+                    <option value="">— pilih —</option>
+                    {employees.map((emp) => <option key={emp.id} value={emp.id}>{emp.full_name} ({emp.department})</option>)}
+                  </select>
+                </F>
+                <F label="Tanggal" required>
+                  <input required type="date" value={form.work_date} onChange={(e) => setForm({ ...form, work_date: e.target.value })} />
+                </F>
+                <F label="Jam Kerja" hint="0–24, kelipatan 0,5 jam.">
+                  <input type="number" min="0" max="24" step="0.5" value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} />
+                </F>
+              </>
+            ),
+          },
+          {
+            title: "Status Kehadiran",
+            hint: "remote/overtime tetap dihitung hadir; leave/sick/absent berpengaruh ke payroll.",
+            fields: (
+              <>
+                <F label="Status" required>
+                  <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                    {ATT_STATUS.map((s) => <option key={s}>{s}</option>)}
+                  </select>
+                </F>
+                <F label="Catatan" hint="mis. izin dokter, penugasan lapangan.">
+                  <input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+                </F>
+              </>
+            ),
+          },
+        ]}
+      />
+
+      {/* ===== Form Payroll Enterprise ===== */}
+      <EnterpriseModal
+        open={payOpen}
+        title="Ubah Komponen Payroll"
+        standard="Payroll components · basic + allowance + overtime − deduction − BPJS − PPh 21 = net; metode bayar & rekening wajib cocok dengan master HRIS."
+        onClose={() => setPayOpen(false)}
+        onSubmit={savePayEdit}
+        submitLabel="Simpan Payroll"
+        error={error}
+        sections={[
+          {
+            title: "Pendapatan",
+            fields: (
+              <>
+                <F label="Basic Salary" required><input type="number" min="0" value={payForm.basic_salary} onChange={(e) => setPayForm({ ...payForm, basic_salary: e.target.value })} /></F>
+                <F label="Allowances"><input type="number" min="0" value={payForm.allowances} onChange={(e) => setPayForm({ ...payForm, allowances: e.target.value })} /></F>
+                <F label="Overtime Pay" span={2}><input type="number" min="0" value={payForm.overtime_pay} onChange={(e) => setPayForm({ ...payForm, overtime_pay: e.target.value })} /></F>
+              </>
+            ),
+          },
+          {
+            title: "Potongan",
+            hint: "BPJS (kesehatan + ketenagakerjaan) dan PPh 21 mengikuti komponen wajib.",
+            fields: (
+              <>
+                <F label="Deductions"><input type="number" min="0" value={payForm.deductions} onChange={(e) => setPayForm({ ...payForm, deductions: e.target.value })} /></F>
+                <F label="BPJS"><input type="number" min="0" value={payForm.bpjs} onChange={(e) => setPayForm({ ...payForm, bpjs: e.target.value })} /></F>
+                <F label="PPh 21" span={2}><input type="number" min="0" value={payForm.pph21} onChange={(e) => setPayForm({ ...payForm, pph21: e.target.value })} /></F>
+              </>
+            ),
+          },
+          {
+            title: "Pencairan",
+            fields: (
+              <>
+                <F label="Metode Bayar" required>
+                  <select value={payForm.payment_method} onChange={(e) => setPayForm({ ...payForm, payment_method: e.target.value })}>
+                    <option value="transfer">Transfer Bank</option>
+                    <option value="cash">Tunai</option>
+                    <option value="e_wallet">E-Wallet</option>
+                  </select>
+                </F>
+                <F label="Rekening Tujuan" hint="Kosongkan bila menempel rekening master HRIS.">
+                  <input value={payForm.bank_account} onChange={(e) => setPayForm({ ...payForm, bank_account: e.target.value })} placeholder="mis. BCA 1234567890" />
+                </F>
+                <F label="Catatan" span={2}>
+                  <textarea rows={2} value={payForm.notes} onChange={(e) => setPayForm({ ...payForm, notes: e.target.value })} />
+                </F>
+                <F label="Net (dihitung)" span={2} hint="Otomatis dari komponen di atas.">
+                  <div className="ent-computed" style={{ color: pNet < 0 ? "var(--danger)" : undefined }}>
+                    {formatIDR(pNet)}
+                  </div>
+                </F>
+              </>
+            ),
+          },
+        ]}
+      />
     </>
   );
 }

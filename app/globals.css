@@ -152,6 +152,35 @@ tr:last-child td { border-bottom: none; }
 .modal { background: #fff; border-radius: var(--radius); padding: 28px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; }
 .modal h3 { color: var(--navy); margin-bottom: 18px; }
 .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+
+/* ---------- Enterprise form system ---------- */
+.modal-lg { max-width: 800px; }
+.modal-xl { max-width: 960px; }
+.ent-standard { font-size: 13px; color: var(--muted); margin: -8px 0 18px; line-height: 1.5; }
+.ent-section { border-top: 1px solid var(--border); padding-top: 18px; margin-top: 18px; }
+.ent-section:first-of-type { border-top: none; padding-top: 0; margin-top: 4px; }
+.ent-section-title {
+  font-size: 12.5px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .6px; color: var(--teal); margin-bottom: 2px;
+}
+.ent-section-hint { font-size: 13px; color: var(--muted); margin: 0 0 14px; line-height: 1.5; }
+.ent-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+.ent-grid > .span2 { grid-column: 1 / -1; }
+.field .hint { display: block; font-size: 12.5px; color: var(--muted); font-weight: 400; margin-top: 4px; line-height: 1.45; }
+.req { color: var(--danger); margin-left: 2px; }
+.ent-badge {
+  display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .4px;
+  background: #eef2f7; color: var(--navy); border: 1px solid var(--border);
+  padding: 3px 10px; border-radius: 999px; margin-left: 8px; vertical-align: middle;
+}
+.ent-computed {
+  background: #f8fafc; border: 1px dashed var(--border); border-radius: 10px;
+  padding: 11px 14px; font-size: 15px; font-weight: 700; color: var(--navy); min-height: 44px;
+}
+.ent-lines-table input, .ent-lines-table select { padding: 8px 10px; font-size: 14px; }
+.ent-lines-table th { padding: 9px 10px; font-size: 12px; }
+.ent-lines-table td { padding: 7px 10px; }
+@media (max-width: 640px) { .ent-grid { grid-template-columns: 1fr; } }
 @media (max-width: 820px) { .dash { grid-template-columns: 1fr; } .sidebar { flex-direction: row; overflow-x: auto; align-items: center; } .sidebar-footer { margin-top: 0; padding-top: 0; padding-left: 16px; border-top: none; border-left: 1px solid rgba(255,255,255,.1); display: flex; align-items: center; gap: 10px; } .sidebar-user { margin-bottom: 0; } }
 
 /* ---------- Footer ---------- */
