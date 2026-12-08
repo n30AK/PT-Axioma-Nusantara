@@ -5,35 +5,53 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase/client";
 import { formatIDR } from "@/lib/format";
 
+type Stats = {
+  services: number; consultations: number; newConsultations: number; coiPending: number;
+  engagements: number; activeEngagements: number; contractValue: number;
+  employees: number; projects: number; invoices: number; unread: number;
+  urgentMessages: number;
+  openClaims: number; claimValue: number; expiringPolicies: number;
+  legalDocs: number; tenders: number; redFlags: number;
+  zeroScore: number | null; openFindings: number;
+  crmOpen: number; crmValue: number; crmWeighted: number;
+  poActive: number; payrollNet: number; trialBalanced: boolean | null;
+};
+
+const emptyStats: Stats = {
+  services: 0, consultations: 0, newConsultations: 0, coiPending: 0,
+  engagements: 0, activeEngagements: 0, contractValue: 0,
+  employees: 0, projects: 0, invoices: 0, unread: 0, urgentMessages: 0,
+  openClaims: 0, claimValue: 0, expiringPolicies: 0,
+  legalDocs: 0, tenders: 0, redFlags: 0,
+  zeroScore: null, openFindings: 0,
+  crmOpen: 0, crmValue: 0, crmWeighted: 0,
+  poActive: 0, payrollNet: 0, trialBalanced: null,
+};
+
 export default function OverviewPage() {
-  const [stats, setStats] = useState({
-    services: 0, consultations: 0, newConsultations: 0, engagements: 0,
-    activeEngagements: 0, contractValue: 0, employees: 0, projects: 0,
-    invoices: 0, unread: 0, openClaims: 0, claimValue: 0, expiringPolicies: 0,
-    legalDocs: 0, tenders: 0, redFlags: 0, zeroScore: null as number | null,
-    crmOpen: 0, crmValue: 0, poActive: 0, payrollNet: 0, trialBalanced: null as boolean | null,
-  });
+  const [stats, setStats] = useState<Stats>(emptyStats);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
-      const [svc, cons, eng, emp, proj, inv, msg, clm, ins, leg, tnd, ai, crm, po, pay, je] = await Promise.all([
+      const [svc, cons, eng, emp, proj, inv, msg, clm, ins, leg, tnd, ai, crm, po, pay, je, find] = await Promise.all([
         supabase.from("services").select("id", { count: "exact", head: true }).eq("is_active", true),
-        supabase.from("consultation_requests").select("id,status", { count: "exact" }),
+        supabase.from("consultation_requests").select("id,status,coi_checked", { count: "exact" }),
         supabase.from("engagements").select("id,status,contract_value", { count: "exact" }),
         supabase.from("employees").select("id", { count: "exact", head: true }),
         supabase.from("projects").select("id", { count: "exact", head: true }),
         supabase.from("invoices").select("id", { count: "exact", head: true }),
-        supabase.from("contact_messages").select("id", { count: "exact", head: true }).eq("is_read", false),
+        supabase.from("contact_messages").select("id,priority", { count: "exact" }).eq("is_read", false),
         supabase.from("claims").select("id,status,claimed_amount"),
         supabase.from("insurance_bonds").select("id,status"),
         supabase.from("legal_documents").select("id", { count: "exact", head: true }),
         supabase.from("tender_evaluations").select("id,red_flags"),
         supabase.from("ai_audit_runs").select("score").order("created_at", { ascending: false }).limit(1),
-        supabase.from("crm_opportunities").select("stage,value"),
+        supabase.from("crm_opportunities").select("stage,value,probability"),
         supabase.from("erp_purchase_orders").select("status"),
         supabase.from("hrm_payroll").select("net_amount,status,period").eq("status", "paid").order("period", { ascending: false }).limit(1),
         supabase.from("acct_journal_entries").select("status, acct_journal_lines(debit, credit)"),
+        supabase.from("ai_findings").select("id", { count: "exact", head: true }).eq("resolved", false),
       ]);
       const engagements = eng.data ?? [];
       const claims = clm.data ?? [];
@@ -42,10 +60,13 @@ export default function OverviewPage() {
       const posted = jeRows.filter((e) => e.status === "posted");
       const totalDR = posted.reduce((s, e) => s + (e.acct_journal_lines ?? []).reduce((x, l) => x + Number(l.debit), 0), 0);
       const totalCR = posted.reduce((s, e) => s + (e.acct_journal_lines ?? []).reduce((x, l) => x + Number(l.credit), 0), 0);
+      const openCrm = crmRows.filter((r) => !["won", "lost"].includes(r.stage));
+      const consRows = cons.data ?? [];
       setStats({
         services: svc.count ?? 0,
         consultations: cons.count ?? 0,
-        newConsultations: (cons.data ?? []).filter((c) => c.status === "new").length,
+        newConsultations: consRows.filter((c) => c.status === "new").length,
+        coiPending: consRows.filter((c) => !c.coi_checked && c.status !== "lost").length,
         engagements: engagements.length,
         activeEngagements: engagements.filter((e) => e.status === "active").length,
         contractValue: engagements.reduce((s, e) => s + Number(e.contract_value ?? 0), 0),
@@ -53,6 +74,7 @@ export default function OverviewPage() {
         projects: proj.count ?? 0,
         invoices: inv.count ?? 0,
         unread: msg.count ?? 0,
+        urgentMessages: (msg.data ?? []).filter((m) => m.priority === "urgent" || m.priority === "high").length,
         openClaims: claims.filter((c) => !["settled", "rejected"].includes(c.status)).length,
         claimValue: claims.reduce((s, c) => s + Number(c.claimed_amount ?? 0), 0),
         expiringPolicies: (ins.data ?? []).filter((i) => i.status === "expiring" || i.status === "claimed").length,
@@ -60,8 +82,10 @@ export default function OverviewPage() {
         tenders: (tnd.data ?? []).length,
         redFlags: (tnd.data ?? []).filter((t) => t.red_flags).length,
         zeroScore: (ai.data ?? []).length > 0 ? Number(ai.data![0].score) : null,
-        crmOpen: crmRows.filter((r) => !["won", "lost"].includes(r.stage)).length,
-        crmValue: crmRows.filter((r) => !["won", "lost"].includes(r.stage)).reduce((s, r) => s + Number(r.value), 0),
+        openFindings: find.count ?? 0,
+        crmOpen: openCrm.length,
+        crmValue: openCrm.reduce((s, r) => s + Number(r.value), 0),
+        crmWeighted: openCrm.reduce((s, r) => s + Number(r.value) * (Number(r.probability) / 100), 0),
         poActive: (po.data ?? []).filter((p) => p.status !== "cancelled").length,
         payrollNet: (pay.data ?? []).reduce((s, p) => s + Number(p.net_amount), 0),
         trialBalanced: posted.length > 0 ? Math.abs(totalDR - totalCR) < 0.5 : null,
@@ -70,59 +94,144 @@ export default function OverviewPage() {
     })();
   }, []);
 
-  const cards = [
-    {
-      label: "Zero Error Score",
-      value: stats.zeroScore == null ? "belum audit" : `${stats.zeroScore}${stats.zeroScore >= 100 ? " ✅" : ""}`,
-      href: "/dashboard/ai-quality",
-      icon: "🤖",
-      highlight: stats.zeroScore != null && stats.zeroScore < 95,
-    },
-    { label: "CRM Pipeline Terbuka", value: `${stats.crmOpen} • ${formatIDR(stats.crmValue)}`, href: "/dashboard/crm", icon: "📈" },
-    { label: "PO Aktif (ERP)", value: stats.poActive, href: "/dashboard/erp", icon: "📦" },
-    { label: "Payroll Dibayar", value: formatIDR(stats.payrollNet), href: "/dashboard/hrd", icon: "🧑‍💼" },
-    {
-      label: "Trial Balance",
-      value: stats.trialBalanced == null ? "belum ada" : stats.trialBalanced ? "Seimbang ✓" : "TIDAK seimbang ✗",
-      href: "/dashboard/accounting",
-      icon: "📒",
-      highlight: stats.trialBalanced === false,
-    },
-    { label: "Layanan Aktif", value: stats.services, href: "/dashboard/layanan", icon: "🧭" },
-    { label: "Permintaan Konsultasi", value: `${stats.consultations}${stats.newConsultations ? ` (${stats.newConsultations} baru)` : ""}`, href: "/dashboard/konsultasi", icon: "🤝" },
-    { label: "Engagement Klien", value: stats.engagements, href: "/dashboard/engagements", icon: "📋" },
-    { label: "Nilai Kontrak", value: formatIDR(stats.contractValue), href: "/dashboard/engagements", icon: "💵" },
-    { label: "Klaim Berjalan", value: `${stats.openClaims} • ${formatIDR(stats.claimValue)}`, href: "/dashboard/claims", icon: "⚖️" },
-    { label: "Polis Perlu Atensi", value: stats.expiringPolicies, href: "/dashboard/insurance", icon: "🛡️" },
-    { label: "Dokumen Legal", value: stats.legalDocs, href: "/dashboard/legal", icon: "📑" },
-    { label: "Paket Tender", value: `${stats.tenders}${stats.redFlags ? ` (${stats.redFlags} flag)` : ""}`, href: "/dashboard/tender", icon: "🗳️" },
-    { label: "Proyek Dipantau", value: stats.projects, href: "/dashboard/projects", icon: "🏗️" },
-    { label: "Tim Ahli", value: stats.employees, href: "/dashboard/employees", icon: "👥" },
-    { label: "Invoice", value: stats.invoices, href: "/dashboard/invoices", icon: "💰" },
-    { label: "Pesan Belum Dibaca", value: stats.unread, href: "/dashboard/messages", icon: "✉️" },
+  // ===== Action Center: hanya item yang menuntut aksi =====
+  const actions: { label: string; href: string; critical?: boolean }[] = [];
+  if (stats.trialBalanced === false) actions.push({ label: "Trial balance TIDAK seimbang", href: "/dashboard/accounting", critical: true });
+  if (stats.coiPending > 0) actions.push({ label: `${stats.coiPending} intake konsultasi belum cek COI`, href: "/dashboard/konsultasi", critical: true });
+  if (stats.zeroScore != null && stats.zeroScore < 95) actions.push({ label: `Zero Error Score ${stats.zeroScore} — di bawah target`, href: "/dashboard/ai-quality", critical: true });
+  if (stats.urgentMessages > 0) actions.push({ label: `${stats.urgentMessages} pesan prioritas tinggi`, href: "/dashboard/messages", critical: true });
+  if (stats.redFlags > 0) actions.push({ label: `${stats.redFlags} red flag tender`, href: "/dashboard/tender", critical: true });
+  if (stats.newConsultations > 0) actions.push({ label: `${stats.newConsultations} konsultasi baru`, href: "/dashboard/konsultasi" });
+  if (stats.unread > 0) actions.push({ label: `${stats.unread} pesan belum dibaca`, href: "/dashboard/messages" });
+  if (stats.expiringPolicies > 0) actions.push({ label: `${stats.expiringPolicies} polis perlu atensi`, href: "/dashboard/insurance" });
+  if (stats.openFindings > 0) actions.push({ label: `${stats.openFindings} temuan audit terbuka`, href: "/dashboard/ai-quality" });
+
+  const salesCards = [
+    { label: "CRM Pipeline Terbuka", value: `${stats.crmOpen} peluang`, sub: formatIDR(stats.crmValue), href: "/dashboard/crm", icon: "📈" },
+    { label: "Weighted Forecast", value: formatIDR(stats.crmWeighted), sub: " nilai × probabilitas", href: "/dashboard/crm", icon: "🎯" },
+    { label: "Permintaan Konsultasi", value: `${stats.consultations}${stats.newConsultations ? ` (${stats.newConsultations} baru)` : ""}`, sub: `${stats.coiPending} menunggu COI`, href: "/dashboard/konsultasi", icon: "🤝" },
+    { label: "Engagement Aktif", value: `${stats.activeEngagements}/${stats.engagements}`, sub: formatIDR(stats.contractValue), href: "/dashboard/engagements", icon: "📋" },
+    { label: "Layanan Aktif", value: stats.services, sub: "katalog S1–S16", href: "/dashboard/layanan", icon: "🧭" },
+    { label: "Paket Tender", value: stats.tenders, sub: stats.redFlags ? `${stats.redFlags} red flag` : "tanpa flag", href: "/dashboard/tender", icon: "🗳️" },
+  ];
+  const financeCards = [
+    { label: "PO Aktif (ERP)", value: stats.poActive, sub: "procure-to-pay", href: "/dashboard/erp", icon: "📦" },
+    { label: "Invoice", value: stats.invoices, sub: "accounts receivable", href: "/dashboard/invoices", icon: "💰" },
+    { label: "Klaim Berjalan", value: stats.openClaims, sub: formatIDR(stats.claimValue), href: "/dashboard/claims", icon: "⚖️" },
+    { label: "Polis Perlu Atensi", value: stats.expiringPolicies, sub: "insurance & bond", href: "/dashboard/insurance", icon: "🛡️" },
+    { label: "Dokumen Legal", value: stats.legalDocs, sub: "contract registry", href: "/dashboard/legal", icon: "📑" },
+    { label: "Payroll Dibayar", value: formatIDR(stats.payrollNet), sub: "periode terakhir", href: "/dashboard/hrd", icon: "🧑‍💼" },
+  ];
+  const opsCards = [
+    { label: "Proyek Dipantau", value: stats.projects, sub: "PMBOK governance", href: "/dashboard/projects", icon: "🏗️" },
+    { label: "Tim Ahli", value: stats.employees, sub: "HRIS master", href: "/dashboard/employees", icon: "👥" },
+    { label: "Pesan Belum Dibaca", value: stats.unread, sub: "helpdesk", href: "/dashboard/messages", icon: "✉️" },
+    { label: "Temuan Audit Terbuka", value: stats.openFindings, sub: "CAPA pipeline", href: "/dashboard/ai-quality", icon: "🔍" },
+    { label: "Zero Error Score", value: stats.zeroScore == null ? "belum audit" : `${stats.zeroScore}${stats.zeroScore >= 100 ? " ✅" : ""}`, sub: "6 agen multi-agent", href: "/dashboard/ai-quality", icon: "🤖", warn: stats.zeroScore != null && stats.zeroScore < 95 },
+    { label: "Indikator ESG", value: "S11", sub: "GRI · TCFD · ISSB", href: "/dashboard/esg", icon: "🌱" },
   ];
 
   return (
     <>
       <h1>Overview</h1>
-      <p className="desc">SIGAP Project Advisory Console — ringkasan operasional AXIOMA.</p>
+      <p className="desc">SIGAP Executive Console — ringkasan operasional &amp; pusat aksi AXIOMA.</p>
+
       {loading ? (
         <p className="loading">Memuat statistik...</p>
       ) : (
-        <div className="grid grid-4">
-          {cards.map((c) => (
-            <Link
-              href={c.href}
-              className="card"
-              key={c.label}
-              style={(c as any).highlight ? { border: "2px solid #dc2626" } : (c as any).value === "belum audit" ? { border: "2px dashed var(--border)" } : {}}
-            >
-              <div style={{ fontSize: 26 }}>{c.icon}</div>
-              <div className="kpi">{c.value}</div>
-              <div className="kpi-label">{c.label}</div>
+        <>
+          {/* ===== EXECUTIVE BAND ===== */}
+          <div className="exec-grid">
+            <Link href="/dashboard/crm" className="exec-card">
+              <div className="exec-val">{formatIDR(stats.crmWeighted)}</div>
+              <div className="exec-label">Weighted Pipeline</div>
+              <div className="exec-sub">{stats.crmOpen} peluang terbuka • nilai {formatIDR(stats.crmValue)}</div>
             </Link>
-          ))}
-        </div>
+            <Link href="/dashboard/engagements" className="exec-card">
+              <div className="exec-val">{formatIDR(stats.contractValue)}</div>
+              <div className="exec-label">Nilai Kontrak</div>
+              <div className="exec-sub">{stats.activeEngagements} engagement aktif</div>
+            </Link>
+            <Link
+              href="/dashboard/accounting"
+              className={`exec-card ${stats.trialBalanced === false ? "exec-bad" : stats.trialBalanced == null ? "exec-warn" : ""}`}
+            >
+              <div className="exec-val">
+                {stats.trialBalanced == null ? "Belum ada jurnal" : stats.trialBalanced ? "Seimbang ✓" : "TIDAK seimbang ✗"}
+              </div>
+              <div className="exec-label">Trial Balance</div>
+              <div className="exec-sub">double-entry • IFRS-conceptual</div>
+            </Link>
+            <Link
+              href="/dashboard/ai-quality"
+              className={`exec-card ${stats.zeroScore != null && stats.zeroScore < 80 ? "exec-bad" : stats.zeroScore != null && stats.zeroScore < 95 ? "exec-warn" : ""}`}
+            >
+              <div className="exec-val">{stats.zeroScore == null ? "Belum audit" : stats.zeroScore}</div>
+              <div className="exec-label">Zero Error Score</div>
+              <div className="exec-sub">{stats.openFindings} temuan terbuka • target 100</div>
+            </Link>
+          </div>
+
+          {/* ===== ACTION CENTER ===== */}
+          {actions.length > 0 ? (
+            <div className="action-center">
+              <h3>🚨 Action Center — perlu ditindaklanjuti</h3>
+              <div className="action-list">
+                {actions.map((a) => (
+                  <Link key={a.label} href={a.href} className={`action-item ${a.critical ? "action-critical" : ""}`}>
+                    {a.critical ? "⚠" : "•"} {a.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="action-empty">✅ Tidak ada aksi tertunda — semua indikator dalam batas aman.</div>
+          )}
+
+          {/* ===== SALES & KLIEN ===== */}
+          <div className="domain-h">📈 Sales &amp; Klien</div>
+          <div className="grid grid-3">
+            {salesCards.map((c) => (
+              <Link href={c.href} className="card" key={c.label} style={{ textDecoration: "none" }}>
+                <div style={{ fontSize: 24 }}>{c.icon}</div>
+                <div className="kpi">{c.value}</div>
+                <div className="kpi-label">{c.label}</div>
+                <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>{c.sub}</div>
+              </Link>
+            ))}
+          </div>
+
+          {/* ===== FINANCE & RISIKO ===== */}
+          <div className="domain-h">💵 Finance &amp; Risiko</div>
+          <div className="grid grid-3">
+            {financeCards.map((c) => (
+              <Link href={c.href} className="card" key={c.label} style={{ textDecoration: "none" }}>
+                <div style={{ fontSize: 24 }}>{c.icon}</div>
+                <div className="kpi">{c.value}</div>
+                <div className="kpi-label">{c.label}</div>
+                <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>{c.sub}</div>
+              </Link>
+            ))}
+          </div>
+
+          {/* ===== OPERASI & ORANG ===== */}
+          <div className="domain-h">⚙️ Operasi &amp; Orang</div>
+          <div className="grid grid-3">
+            {opsCards.map((c) => (
+              <Link
+                href={c.href}
+                className="card"
+                key={c.label}
+                style={{ textDecoration: "none", ...(c.warn ? { border: "2px solid #f59e0b" } : {}) }}
+              >
+                <div style={{ fontSize: 24 }}>{c.icon}</div>
+                <div className="kpi">{c.value}</div>
+                <div className="kpi-label">{c.label}</div>
+                <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>{c.sub}</div>
+              </Link>
+            ))}
+          </div>
+        </>
       )}
     </>
   );
