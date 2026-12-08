@@ -17,6 +17,9 @@ type Stats = {
   poActive: number; payrollNet: number; trialBalanced: boolean | null;
   rfiOpen: number; rfiOverdue: number; rfiNoResponse: number;
   medOpen: number; medOverdue: number; medNoCoi: number; cdeDocs: number;
+  coiActive: number; coiExpiring: number; coiExpired: number;
+  reportsOpen: number; reportsAging: number;
+  obligationsDue: number; obligationsLate: number;
 };
 
 const emptyStats: Stats = {
@@ -30,6 +33,9 @@ const emptyStats: Stats = {
   poActive: 0, payrollNet: 0, trialBalanced: null,
   rfiOpen: 0, rfiOverdue: 0, rfiNoResponse: 0,
   medOpen: 0, medOverdue: 0, medNoCoi: 0, cdeDocs: 0,
+  coiActive: 0, coiExpiring: 0, coiExpired: 0,
+  reportsOpen: 0, reportsAging: 0,
+  obligationsDue: 0, obligationsLate: 0,
 };
 
 export default function OverviewPage() {
@@ -38,7 +44,7 @@ export default function OverviewPage() {
 
   useEffect(() => {
     (async () => {
-      const [svc, cons, eng, emp, proj, inv, msg, clm, ins, leg, tnd, ai, crm, po, pay, je, find, rfi, med, cde] = await Promise.all([
+      const [svc, cons, eng, emp, proj, inv, msg, clm, ins, leg, tnd, ai, crm, po, pay, je, find, rfi, med, cde, coiR, whis, cmp] = await Promise.all([
         supabase.from("services").select("id", { count: "exact", head: true }).eq("is_active", true),
         supabase.from("consultation_requests").select("id,status,coi_checked", { count: "exact" }),
         supabase.from("engagements").select("id,status,contract_value", { count: "exact" }),
@@ -59,6 +65,9 @@ export default function OverviewPage() {
         supabase.from("clarification_rfis").select("id,status,due_date,response_date,submitted_date"),
         supabase.from("mediation_cases").select("id,status,deadline_date,stage,mediator_coi_checked"),
         supabase.from("cde_documents").select("id", { count: "exact", head: true }),
+        supabase.from("coi_declarations").select("status,valid_until").neq("status", "dicabut").limit(300),
+        supabase.from("whistleblower_reports").select("status,severity,created_at").limit(300),
+        supabase.from("compliance_obligations").select("status,due_date").limit(300),
       ]);
       const engagements = eng.data ?? [];
       const claims = clm.data ?? [];
@@ -110,6 +119,13 @@ export default function OverviewPage() {
           m.status === "open" && ["penyampaian_posisi", "sesi_1", "sesi_2", "sesi_lanjutan", "closing"].includes(m.stage) && !m.mediator_coi_checked
         ).length,
         cdeDocs: cde.count ?? 0,
+        coiExpired: (coiR.data ?? []).filter((c) => c.valid_until && c.valid_until < today).length,
+        coiExpiring: (coiR.data ?? []).filter((c) => c.valid_until && c.valid_until >= today && (new Date(c.valid_until).getTime() - new Date(today).getTime()) / 86400000 <= 30).length,
+        coiActive: (coiR.data ?? []).filter((c) => c.status === "aktif" && (!c.valid_until || c.valid_until >= today)).length,
+        reportsOpen: (whis.data ?? []).filter((r) => !["selesai", "tidak_terbukti"].includes(r.status)).length,
+        reportsAging: (whis.data ?? []).filter((r) => !["selesai", "tidak_terbukti"].includes(r.status) && (Date.now() - new Date(r.created_at).getTime()) / 86400000 >= 14).length,
+        obligationsDue: (cmp.data ?? []).filter((o) => o.status !== "selesai" && o.due_date >= today && o.due_date <= new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)).length,
+        obligationsLate: (cmp.data ?? []).filter((o) => o.status !== "selesai" && o.due_date < today).length,
       });
       setLoading(false);
     })();
@@ -122,11 +138,16 @@ export default function OverviewPage() {
   if (stats.coiPending > 0) actions.push({ label: `${stats.coiPending} intake konsultasi belum cek COI`, href: "/dashboard/konsultasi", critical: true });
   if (stats.rfiNoResponse > 0) actions.push({ label: `${stats.rfiNoResponse} RFI lewat SLA respons (≤1 hari)`, href: "/dashboard/klarifikasi", critical: true });
   if (stats.medNoCoi > 0) actions.push({ label: `${stats.medNoCoi} sesi mediasi tanpa COI mediator`, href: "/dashboard/mediasi", critical: true });
+  if (stats.coiExpired > 0) actions.push({ label: `${stats.coiExpired} deklarasi COI kedaluwarsa`, href: "/dashboard/coi", critical: true });
+  if (stats.reportsAging > 0) actions.push({ label: `${stats.reportsAging} pengaduan aging ≥14 hari`, href: "/dashboard/pengaduan", critical: true });
+  if (stats.obligationsLate > 0) actions.push({ label: `${stats.obligationsLate} kewajiban kepatuhan terlambat`, href: "/dashboard/kepatuhan", critical: true });
   if (stats.zeroScore != null && stats.zeroScore < 95) actions.push({ label: `Zero Error Score ${stats.zeroScore} — di bawah target`, href: "/dashboard/ai-quality", critical: true });
   if (stats.urgentMessages > 0) actions.push({ label: `${stats.urgentMessages} pesan prioritas tinggi`, href: "/dashboard/messages", critical: true });
   if (stats.redFlags > 0) actions.push({ label: `${stats.redFlags} red flag tender`, href: "/dashboard/tender", critical: true });
   if (stats.rfiOverdue > 0) actions.push({ label: `${stats.rfiOverdue} RFI lewat tenggat`, href: "/dashboard/klarifikasi" });
   if (stats.medOverdue > 0) actions.push({ label: `${stats.medOverdue} mediasi lewat SLA 30 hari`, href: "/dashboard/mediasi" });
+  if (stats.coiExpiring > 0) actions.push({ label: `${stats.coiExpiring} COI berakhir ≤30 hari`, href: "/dashboard/coi" });
+  if (stats.obligationsDue > 0) actions.push({ label: `${stats.obligationsDue} kewajiban jatuh tempo ≤7 hari`, href: "/dashboard/kepatuhan" });
   if (stats.newConsultations > 0) actions.push({ label: `${stats.newConsultations} konsultasi baru`, href: "/dashboard/konsultasi" });
   if (stats.unread > 0) actions.push({ label: `${stats.unread} pesan belum dibaca`, href: "/dashboard/messages" });
   if (stats.expiringPolicies > 0) actions.push({ label: `${stats.expiringPolicies} polis perlu atensi`, href: "/dashboard/insurance" });
@@ -240,6 +261,36 @@ export default function OverviewPage() {
               <div className="kpi">{stats.cdeDocs}</div>
               <div className="kpi-label">Dokumen di CDE (S3)</div>
               <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>single source of truth • ISO 19650</div>
+            </Link>
+          </div>
+
+          {/* ===== KEPATUHAN & TATA KELOLA ===== */}
+          <div className="domain-h">⚖️ Kepatuhan &amp; Tata Kelola</div>
+          <div className="grid grid-3">
+            <Link href="/dashboard/coi" className="card" style={{ textDecoration: "none", ...(stats.coiExpired ? { border: "2px solid #dc2626" } : {}) }}>
+              <div style={{ fontSize: 24 }}>🛡️</div>
+              <div className="kpi">{stats.coiActive}</div>
+              <div className="kpi-label">Deklarasi COI Aktif</div>
+              <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
+                {stats.coiExpired ? `${stats.coiExpired} kedaluwarsa` : "tidak ada yg kedaluwarsa"}
+                {stats.coiExpiring ? ` • ${stats.coiExpiring} ≤30 hari` : ""}
+              </div>
+            </Link>
+            <Link href="/dashboard/pengaduan" className="card" style={{ textDecoration: "none", ...(stats.reportsAging ? { border: "2px solid #f59e0b" } : {}) }}>
+              <div style={{ fontSize: 24 }}>📢</div>
+              <div className="kpi">{stats.reportsOpen}</div>
+              <div className="kpi-label">Pengaduan Terbuka</div>
+              <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
+                {stats.reportsAging ? `${stats.reportsAging} aging ≥14 hari` : "dalam SLA penanganan"}
+              </div>
+            </Link>
+            <Link href="/dashboard/kepatuhan" className="card" style={{ textDecoration: "none", ...(stats.obligationsLate ? { border: "2px solid #dc2626" } : {}) }}>
+              <div style={{ fontSize: 24 }}>⚖️</div>
+              <div className="kpi">{stats.obligationsDue}</div>
+              <div className="kpi-label">Kewajiban Jatuh Tempo ≤7 Hari</div>
+              <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
+                {stats.obligationsLate ? `${stats.obligationsLate} TERLAMBAT` : "tidak ada keterlambatan"}
+              </div>
             </Link>
           </div>
 
