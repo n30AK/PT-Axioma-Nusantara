@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { formatDate } from "@/lib/format";
 import EnterpriseModal, { F } from "@/components/enterprise/EnterpriseModal";
+import { exportCSV } from "@/lib/export";
 
 interface CoiRow {
   id: string; coi_number: string; person_name: string; person_role: string | null;
@@ -127,7 +128,14 @@ export default function CoiRegisterPage() {
             SOP-002 — COI wajib dideklarasikan sebelum engagement; masa berlaku + re-check terjadwal
           </div>
         </div>
-        <button className="btn btn-primary" onClick={openModal}>＋ Deklarasi COI Baru</button>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button className="btn btn-secondary" onClick={() => exportCSV(rows.map((r) => ({
+            no: r.coi_number, pihak: r.person_name, peran: r.person_role ?? "", jenis: r.coi_type,
+            uraian: r.description, deklarasi: r.declared_at, berlaku: r.valid_until ?? "",
+            status: r.status, mitigasi: r.mitigation ?? "", pemeriksa: r.checked_by ?? "", recheck: r.recheck_due ?? "",
+          })), "register-coi.csv")}>⬇ Export</button>
+          <button className="btn btn-primary" onClick={openModal}>＋ Deklarasi COI Baru</button>
+        </div>
       </div>
 
       <div className="grid grid-4" style={{ marginBottom: 16 }}>

@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { formatDate } from "@/lib/format";
 import EnterpriseModal, { F } from "@/components/enterprise/EnterpriseModal";
+import { exportCSV } from "@/lib/export";
 
 interface Obligation {
   id: string; obligation_number: string; title: string; obligation_type: string;
@@ -236,6 +237,11 @@ export default function KepatuhanPage() {
           </div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
+          <button className="btn btn-secondary" onClick={() => exportCSV(rows.map((o) => ({
+            no: o.obligation_number, kewajiban: o.title, jenis: o.obligation_type, tenggat: o.due_date,
+            pengulangan: o.recurrence, penanggung: o.owner ?? "", status: o.status,
+            bukti: o.evidence ?? "", selesai: o.completed_date ?? "",
+          })), "kalender-kepatuhan.csv")}>⬇ Export</button>
           <button className="btn btn-secondary" onClick={loadStandard} disabled={loadingStd}>
             {loadingStd ? "Memuat…" : "⚡ Muat Kewajiban Standar"}
           </button>

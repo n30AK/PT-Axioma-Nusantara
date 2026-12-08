@@ -38,6 +38,9 @@ export default function LoginPage() {
         <p style={{ textAlign: "center", marginTop: 16, fontSize: 14, color: "var(--muted)" }}>
           Belum punya akun? <Link href="/register" style={{ color: "var(--teal-dark)", fontWeight: 700 }}>Daftar di sini</Link>
         </p>
+        <p style={{ textAlign: "center", marginTop: 8, fontSize: 14 }}>
+          <Link href="/portal" style={{ color: "var(--teal-dark)", fontWeight: 700 }}>🌐 Masuk Client Portal (klien)</Link>
+        </p>
       </form>
     </div>
   );

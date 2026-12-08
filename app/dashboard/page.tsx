@@ -20,6 +20,8 @@ type Stats = {
   coiActive: number; coiExpiring: number; coiExpired: number;
   reportsOpen: number; reportsAging: number;
   obligationsDue: number; obligationsLate: number;
+  riskKritis: number; riskOpen: number;
+  costRab: number; costActual: number; costCommitted: number;
 };
 
 const emptyStats: Stats = {
@@ -36,6 +38,8 @@ const emptyStats: Stats = {
   coiActive: 0, coiExpiring: 0, coiExpired: 0,
   reportsOpen: 0, reportsAging: 0,
   obligationsDue: 0, obligationsLate: 0,
+  riskKritis: 0, riskOpen: 0,
+  costRab: 0, costActual: 0, costCommitted: 0,
 };
 
 export default function OverviewPage() {
@@ -44,7 +48,7 @@ export default function OverviewPage() {
 
   useEffect(() => {
     (async () => {
-      const [svc, cons, eng, emp, proj, inv, msg, clm, ins, leg, tnd, ai, crm, po, pay, je, find, rfi, med, cde, coiR, whis, cmp] = await Promise.all([
+      const [svc, cons, eng, emp, proj, inv, msg, clm, ins, leg, tnd, ai, crm, po, pay, je, find, rfi, med, cde, coiR, whis, cmp, riskR, costR] = await Promise.all([
         supabase.from("services").select("id", { count: "exact", head: true }).eq("is_active", true),
         supabase.from("consultation_requests").select("id,status,coi_checked", { count: "exact" }),
         supabase.from("engagements").select("id,status,contract_value", { count: "exact" }),
@@ -68,6 +72,8 @@ export default function OverviewPage() {
         supabase.from("coi_declarations").select("status,valid_until").neq("status", "dicabut").limit(300),
         supabase.from("whistleblower_reports").select("status,severity,created_at").limit(300),
         supabase.from("compliance_obligations").select("status,due_date").limit(300),
+        supabase.from("risk_register").select("inherent_likelihood,inherent_impact,status").limit(300),
+        supabase.from("cost_items").select("amount,actual_cost,committed_cost").limit(500),
       ]);
       const engagements = eng.data ?? [];
       const claims = clm.data ?? [];
@@ -126,6 +132,11 @@ export default function OverviewPage() {
         reportsAging: (whis.data ?? []).filter((r) => !["selesai", "tidak_terbukti"].includes(r.status) && (Date.now() - new Date(r.created_at).getTime()) / 86400000 >= 14).length,
         obligationsDue: (cmp.data ?? []).filter((o) => o.status !== "selesai" && o.due_date >= today && o.due_date <= new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)).length,
         obligationsLate: (cmp.data ?? []).filter((o) => o.status !== "selesai" && o.due_date < today).length,
+        riskKritis: (riskR.data ?? []).filter((r) => r.status !== "ditutup" && r.inherent_likelihood * r.inherent_impact >= 15).length,
+        riskOpen: (riskR.data ?? []).filter((r) => r.status !== "ditutup").length,
+        costRab: (costR.data ?? []).reduce((s, c) => s + Number(c.amount ?? 0), 0),
+        costActual: (costR.data ?? []).reduce((s, c) => s + Number(c.actual_cost ?? 0), 0),
+        costCommitted: (costR.data ?? []).reduce((s, c) => s + Number(c.committed_cost ?? 0), 0),
       });
       setLoading(false);
     })();
@@ -144,6 +155,8 @@ export default function OverviewPage() {
   if (stats.zeroScore != null && stats.zeroScore < 95) actions.push({ label: `Zero Error Score ${stats.zeroScore} — di bawah target`, href: "/dashboard/ai-quality", critical: true });
   if (stats.urgentMessages > 0) actions.push({ label: `${stats.urgentMessages} pesan prioritas tinggi`, href: "/dashboard/messages", critical: true });
   if (stats.redFlags > 0) actions.push({ label: `${stats.redFlags} red flag tender`, href: "/dashboard/tender", critical: true });
+  if (stats.riskKritis > 0) actions.push({ label: `${stats.riskKritis} risiko kritis (skor ≥15)`, href: "/dashboard/risiko", critical: true });
+  if (stats.costActual > stats.costCommitted && stats.costCommitted > 0) actions.push({ label: "Realisasi biaya melampaui komitmen", href: "/dashboard/cost", critical: true });
   if (stats.rfiOverdue > 0) actions.push({ label: `${stats.rfiOverdue} RFI lewat tenggat`, href: "/dashboard/klarifikasi" });
   if (stats.medOverdue > 0) actions.push({ label: `${stats.medOverdue} mediasi lewat SLA 30 hari`, href: "/dashboard/mediasi" });
   if (stats.coiExpiring > 0) actions.push({ label: `${stats.coiExpiring} COI berakhir ≤30 hari`, href: "/dashboard/coi" });
@@ -290,6 +303,37 @@ export default function OverviewPage() {
               <div className="kpi-label">Kewajiban Jatuh Tempo ≤7 Hari</div>
               <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
                 {stats.obligationsLate ? `${stats.obligationsLate} TERLAMBAT` : "tidak ada keterlambatan"}
+              </div>
+            </Link>
+          </div>
+
+          {/* ===== RISK & COST ===== */}
+          <div className="domain-h">🧭 Risk Register &amp; Cost Engineering</div>
+          <div className="grid grid-2">
+            <Link href="/dashboard/risiko" className="card" style={{ textDecoration: "none", ...(stats.riskKritis ? { border: "2px solid #dc2626" } : {}) }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                <div>
+                  <div className="kpi">{stats.riskOpen}</div>
+                  <div className="kpi-label">Risiko Terbuka (ISO 31000)</div>
+                  <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
+                    {stats.riskKritis ? `${stats.riskKritis} KRITIS (skor ≥15)` : "tidak ada skor kritis"}
+                  </div>
+                </div>
+                <div style={{ fontSize: 30 }}>🧭</div>
+              </div>
+            </Link>
+            <Link href="/dashboard/cost" className="card" style={{ textDecoration: "none" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                <div>
+                  <div className="kpi">{stats.costRab ? Math.round((stats.costActual / stats.costRab) * 100) : 0}%</div>
+                  <div className="kpi-label">Realisasi BOQ terhadap RAB</div>
+                  <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
+                    {stats.costActual > stats.costCommitted && stats.costCommitted > 0
+                      ? "⚠ aktual melampaui komitmen"
+                      : "dalam batas komitmen"}
+                  </div>
+                </div>
+                <div style={{ fontSize: 30 }}>💰</div>
               </div>
             </Link>
           </div>

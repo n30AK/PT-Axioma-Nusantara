@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { formatDate, formatIDR } from "@/lib/format";
 import EnterpriseModal, { F } from "@/components/enterprise/EnterpriseModal";
+import { exportCSV } from "@/lib/export";
 
 type Case = {
   id: string; case_number: string; project_name: string;
@@ -159,6 +160,11 @@ export default function MediasiPage() {
 
       <div className="toolbar">
         <span style={{ flex: 1 }} />
+        <button className="btn btn-outline" onClick={() => exportCSV(rows.map((c) => ({
+          no: c.case_number, proyek: c.project_name, penggugat: c.claimant_party, tergugat: c.respondent_party,
+          sengketa: c.dispute_type, tahap: c.stage, mediator: c.mediator ?? "",
+          sesi: c.session_date ?? "", tenggat: c.deadline_date ?? "", outcome: c.outcome ?? "", status: c.status,
+        })), "mediasi.csv")}>⬇ Export</button>
         <button className="btn" onClick={openNew}>+ Kasus Mediasi</button>
       </div>
 
