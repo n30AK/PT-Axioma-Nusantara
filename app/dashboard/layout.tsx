@@ -8,6 +8,10 @@ import { supabase } from "@/lib/supabase/client";
 const MENU = [
   { href: "/dashboard", label: "📊 Overview" },
   { href: "/dashboard/ai-quality", label: "🤖 Zero Error (AI)" },
+  { href: "/dashboard/crm", label: "📈 CRM Pipeline" },
+  { href: "/dashboard/erp", label: "📦 ERP (PO & Stok)" },
+  { href: "/dashboard/hrd", label: "🧑‍💼 HRD & Payroll" },
+  { href: "/dashboard/accounting", label: "📒 Accounting" },
   { href: "/dashboard/layanan", label: "🧭 Layanan S1–S16" },
   { href: "/dashboard/konsultasi", label: "🤝 Permintaan Konsultasi" },
   { href: "/dashboard/engagements", label: "📋 Engagement Klien" },
