@@ -15,6 +15,8 @@ type Stats = {
   zeroScore: number | null; openFindings: number;
   crmOpen: number; crmValue: number; crmWeighted: number;
   poActive: number; payrollNet: number; trialBalanced: boolean | null;
+  rfiOpen: number; rfiOverdue: number; rfiNoResponse: number;
+  medOpen: number; medOverdue: number; medNoCoi: number; cdeDocs: number;
 };
 
 const emptyStats: Stats = {
@@ -26,6 +28,8 @@ const emptyStats: Stats = {
   zeroScore: null, openFindings: 0,
   crmOpen: 0, crmValue: 0, crmWeighted: 0,
   poActive: 0, payrollNet: 0, trialBalanced: null,
+  rfiOpen: 0, rfiOverdue: 0, rfiNoResponse: 0,
+  medOpen: 0, medOverdue: 0, medNoCoi: 0, cdeDocs: 0,
 };
 
 export default function OverviewPage() {
@@ -34,7 +38,7 @@ export default function OverviewPage() {
 
   useEffect(() => {
     (async () => {
-      const [svc, cons, eng, emp, proj, inv, msg, clm, ins, leg, tnd, ai, crm, po, pay, je, find] = await Promise.all([
+      const [svc, cons, eng, emp, proj, inv, msg, clm, ins, leg, tnd, ai, crm, po, pay, je, find, rfi, med, cde] = await Promise.all([
         supabase.from("services").select("id", { count: "exact", head: true }).eq("is_active", true),
         supabase.from("consultation_requests").select("id,status,coi_checked", { count: "exact" }),
         supabase.from("engagements").select("id,status,contract_value", { count: "exact" }),
@@ -52,6 +56,9 @@ export default function OverviewPage() {
         supabase.from("hrm_payroll").select("net_amount,status,period").eq("status", "paid").order("period", { ascending: false }).limit(1),
         supabase.from("acct_journal_entries").select("status, acct_journal_lines(debit, credit)"),
         supabase.from("ai_findings").select("id", { count: "exact", head: true }).eq("resolved", false),
+        supabase.from("clarification_rfis").select("id,status,due_date,response_date,submitted_date"),
+        supabase.from("mediation_cases").select("id,status,deadline_date,stage,mediator_coi_checked"),
+        supabase.from("cde_documents").select("id", { count: "exact", head: true }),
       ]);
       const engagements = eng.data ?? [];
       const claims = clm.data ?? [];
@@ -89,18 +96,37 @@ export default function OverviewPage() {
         poActive: (po.data ?? []).filter((p) => p.status !== "cancelled").length,
         payrollNet: (pay.data ?? []).reduce((s, p) => s + Number(p.net_amount), 0),
         trialBalanced: posted.length > 0 ? Math.abs(totalDR - totalCR) < 0.5 : null,
+        rfiOpen: (rfi.data ?? []).filter((r) => ["diajukan", "diterima", "dalam_klarifikasi", "menunggu_persetujuan", "ditangguhkan"].includes(r.status)).length,
+        rfiOverdue: (rfi.data ?? []).filter((r) =>
+          !["disetujui", "ditolak"].includes(r.status) && r.due_date && r.due_date < today
+        ).length,
+        rfiNoResponse: (rfi.data ?? []).filter((r) =>
+          ["diajukan", "diterima"].includes(r.status) && !r.response_date &&
+          Math.floor((Date.now() - new Date(r.submitted_date + "T00:00:00").getTime()) / 86400000) >= 1
+        ).length,
+        medOpen: (med.data ?? []).filter((m) => m.status === "open").length,
+        medOverdue: (med.data ?? []).filter((m) => m.status === "open" && m.deadline_date && m.deadline_date < today).length,
+        medNoCoi: (med.data ?? []).filter((m) =>
+          m.status === "open" && ["penyampaian_posisi", "sesi_1", "sesi_2", "sesi_lanjutan", "closing"].includes(m.stage) && !m.mediator_coi_checked
+        ).length,
+        cdeDocs: cde.count ?? 0,
       });
       setLoading(false);
     })();
   }, []);
 
   // ===== Action Center: hanya item yang menuntut aksi =====
+  const today = new Date().toISOString().slice(0, 10);
   const actions: { label: string; href: string; critical?: boolean }[] = [];
   if (stats.trialBalanced === false) actions.push({ label: "Trial balance TIDAK seimbang", href: "/dashboard/accounting", critical: true });
   if (stats.coiPending > 0) actions.push({ label: `${stats.coiPending} intake konsultasi belum cek COI`, href: "/dashboard/konsultasi", critical: true });
+  if (stats.rfiNoResponse > 0) actions.push({ label: `${stats.rfiNoResponse} RFI lewat SLA respons (≤1 hari)`, href: "/dashboard/klarifikasi", critical: true });
+  if (stats.medNoCoi > 0) actions.push({ label: `${stats.medNoCoi} sesi mediasi tanpa COI mediator`, href: "/dashboard/mediasi", critical: true });
   if (stats.zeroScore != null && stats.zeroScore < 95) actions.push({ label: `Zero Error Score ${stats.zeroScore} — di bawah target`, href: "/dashboard/ai-quality", critical: true });
   if (stats.urgentMessages > 0) actions.push({ label: `${stats.urgentMessages} pesan prioritas tinggi`, href: "/dashboard/messages", critical: true });
   if (stats.redFlags > 0) actions.push({ label: `${stats.redFlags} red flag tender`, href: "/dashboard/tender", critical: true });
+  if (stats.rfiOverdue > 0) actions.push({ label: `${stats.rfiOverdue} RFI lewat tenggat`, href: "/dashboard/klarifikasi" });
+  if (stats.medOverdue > 0) actions.push({ label: `${stats.medOverdue} mediasi lewat SLA 30 hari`, href: "/dashboard/mediasi" });
   if (stats.newConsultations > 0) actions.push({ label: `${stats.newConsultations} konsultasi baru`, href: "/dashboard/konsultasi" });
   if (stats.unread > 0) actions.push({ label: `${stats.unread} pesan belum dibaca`, href: "/dashboard/messages" });
   if (stats.expiringPolicies > 0) actions.push({ label: `${stats.expiringPolicies} polis perlu atensi`, href: "/dashboard/insurance" });
@@ -187,6 +213,35 @@ export default function OverviewPage() {
           ) : (
             <div className="action-empty">✅ Tidak ada aksi tertunda — semua indikator dalam batas aman.</div>
           )}
+
+          {/* ===== LAYANAN INTI (S1–S3) ===== */}
+          <div className="domain-h">🧭 Layanan Inti — Klarifikasi • Mediasi • Data</div>
+          <div className="grid grid-3">
+            <Link href="/dashboard/klarifikasi" className="card" style={{ textDecoration: "none", ...(stats.rfiOverdue || stats.rfiNoResponse ? { border: "2px solid #f59e0b" } : {}) }}>
+              <div style={{ fontSize: 24 }}>🔍</div>
+              <div className="kpi">{stats.rfiOpen}</div>
+              <div className="kpi-label">RFI Terbuka (S1)</div>
+              <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
+                {stats.rfiOverdue ? `${stats.rfiOverdue} lewat tenggat` : "tenggat aman"}
+                {stats.rfiNoResponse ? ` • ${stats.rfiNoResponse} SLA respons` : " • SLA respons aman"}
+              </div>
+            </Link>
+            <Link href="/dashboard/mediasi" className="card" style={{ textDecoration: "none", ...(stats.medOverdue || stats.medNoCoi ? { border: "2px solid #f59e0b" } : {}) }}>
+              <div style={{ fontSize: 24 }}>🕊️</div>
+              <div className="kpi">{stats.medOpen}</div>
+              <div className="kpi-label">Mediasi Berjalan (S2)</div>
+              <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
+                {stats.medOverdue ? `${stats.medOverdue} lewat SLA 30 hari` : "SLA aman"}
+                {stats.medNoCoi ? ` • ${stats.medNoCoi} tanpa COI` : ""}
+              </div>
+            </Link>
+            <Link href="/dashboard/dokumen" className="card" style={{ textDecoration: "none" }}>
+              <div style={{ fontSize: 24 }}>🗂️</div>
+              <div className="kpi">{stats.cdeDocs}</div>
+              <div className="kpi-label">Dokumen di CDE (S3)</div>
+              <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>single source of truth • ISO 19650</div>
+            </Link>
+          </div>
 
           {/* ===== SALES & KLIEN ===== */}
           <div className="domain-h">📈 Sales &amp; Klien</div>
