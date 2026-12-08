@@ -11,12 +11,13 @@ export default function OverviewPage() {
     activeEngagements: 0, contractValue: 0, employees: 0, projects: 0,
     invoices: 0, unread: 0, openClaims: 0, claimValue: 0, expiringPolicies: 0,
     legalDocs: 0, tenders: 0, redFlags: 0, zeroScore: null as number | null,
+    crmOpen: 0, crmValue: 0, poActive: 0, payrollNet: 0, trialBalanced: null as boolean | null,
   });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
-      const [svc, cons, eng, emp, proj, inv, msg, clm, ins, leg, tnd, ai] = await Promise.all([
+      const [svc, cons, eng, emp, proj, inv, msg, clm, ins, leg, tnd, ai, crm, po, pay, je] = await Promise.all([
         supabase.from("services").select("id", { count: "exact", head: true }).eq("is_active", true),
         supabase.from("consultation_requests").select("id,status", { count: "exact" }),
         supabase.from("engagements").select("id,status,contract_value", { count: "exact" }),
@@ -29,9 +30,18 @@ export default function OverviewPage() {
         supabase.from("legal_documents").select("id", { count: "exact", head: true }),
         supabase.from("tender_evaluations").select("id,red_flags"),
         supabase.from("ai_audit_runs").select("score").order("created_at", { ascending: false }).limit(1),
+        supabase.from("crm_opportunities").select("stage,value"),
+        supabase.from("erp_purchase_orders").select("status"),
+        supabase.from("hrm_payroll").select("net_amount,status,period").eq("status", "paid").order("period", { ascending: false }).limit(1),
+        supabase.from("acct_journal_entries").select("status, acct_journal_lines(debit, credit)"),
       ]);
       const engagements = eng.data ?? [];
       const claims = clm.data ?? [];
+      const crmRows = crm.data ?? [];
+      const jeRows = je.data ?? [];
+      const posted = jeRows.filter((e) => e.status === "posted");
+      const totalDR = posted.reduce((s, e) => s + (e.acct_journal_lines ?? []).reduce((x, l) => x + Number(l.debit), 0), 0);
+      const totalCR = posted.reduce((s, e) => s + (e.acct_journal_lines ?? []).reduce((x, l) => x + Number(l.credit), 0), 0);
       setStats({
         services: svc.count ?? 0,
         consultations: cons.count ?? 0,
@@ -50,6 +60,11 @@ export default function OverviewPage() {
         tenders: (tnd.data ?? []).length,
         redFlags: (tnd.data ?? []).filter((t) => t.red_flags).length,
         zeroScore: (ai.data ?? []).length > 0 ? Number(ai.data![0].score) : null,
+        crmOpen: crmRows.filter((r) => !["won", "lost"].includes(r.stage)).length,
+        crmValue: crmRows.filter((r) => !["won", "lost"].includes(r.stage)).reduce((s, r) => s + Number(r.value), 0),
+        poActive: (po.data ?? []).filter((p) => p.status !== "cancelled").length,
+        payrollNet: (pay.data ?? []).reduce((s, p) => s + Number(p.net_amount), 0),
+        trialBalanced: posted.length > 0 ? Math.abs(totalDR - totalCR) < 0.5 : null,
       });
       setLoading(false);
     })();
@@ -62,6 +77,16 @@ export default function OverviewPage() {
       href: "/dashboard/ai-quality",
       icon: "🤖",
       highlight: stats.zeroScore != null && stats.zeroScore < 95,
+    },
+    { label: "CRM Pipeline Terbuka", value: `${stats.crmOpen} • ${formatIDR(stats.crmValue)}`, href: "/dashboard/crm", icon: "📈" },
+    { label: "PO Aktif (ERP)", value: stats.poActive, href: "/dashboard/erp", icon: "📦" },
+    { label: "Payroll Dibayar", value: formatIDR(stats.payrollNet), href: "/dashboard/hrd", icon: "🧑‍💼" },
+    {
+      label: "Trial Balance",
+      value: stats.trialBalanced == null ? "belum ada" : stats.trialBalanced ? "Seimbang ✓" : "TIDAK seimbang ✗",
+      href: "/dashboard/accounting",
+      icon: "📒",
+      highlight: stats.trialBalanced === false,
     },
     { label: "Layanan Aktif", value: stats.services, href: "/dashboard/layanan", icon: "🧭" },
     { label: "Permintaan Konsultasi", value: `${stats.consultations}${stats.newConsultations ? ` (${stats.newConsultations} baru)` : ""}`, href: "/dashboard/konsultasi", icon: "🤝" },
