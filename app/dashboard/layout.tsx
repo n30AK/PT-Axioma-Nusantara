@@ -7,6 +7,9 @@ import { supabase } from "@/lib/supabase/client";
 
 const MENU = [
   { href: "/dashboard", label: "📊 Overview" },
+  { href: "/dashboard/klarifikasi", label: "🔍 Klarifikasi (S1)" },
+  { href: "/dashboard/mediasi", label: "🕊️ Mediasi (S2)" },
+  { href: "/dashboard/dokumen", label: "🗂️ CDE Dokumen (S3)" },
   { href: "/dashboard/ai-quality", label: "🤖 Zero Error (AI)" },
   { href: "/dashboard/crm", label: "📈 CRM Pipeline" },
   { href: "/dashboard/erp", label: "📦 ERP (PO & Stok)" },
